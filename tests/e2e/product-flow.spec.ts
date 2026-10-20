@@ -512,7 +512,7 @@ test("real local multi-account product journey, storage isolation and offline re
     await checkLayout(page, "active-workout");
     await page.locator(".repsControl input").fill("0");
     await page.getByRole("button", { name: /^Записать / }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "Укажи целое число повторений от 1 до 100." })).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: "Укажите целое число повторений от 1 до 100." })).toBeVisible();
     expect((await localSnapshot(page, identity)).activeTimer).toBeNull();
     await page.locator(".repsControl input").fill("8");
     await page.evaluate(() => {
@@ -525,7 +525,7 @@ test("real local multi-account product journey, storage isolation and offline re
     });
     try {
       await page.getByRole("button", { name: /^Записать / }).click();
-      await expect(page.getByRole("alert").filter({ hasText: "Не удалось сохранить подход. Черновик оставлен, повтори действие." })).toBeVisible();
+      await expect(page.getByRole("alert").filter({ hasText: "Не удалось сохранить подход. Черновик оставлен, повторите действие." })).toBeVisible();
       const unsaved = await localSnapshot(page, identity);
       expect(unsaved.workouts.find((w) => w.id === workoutId)!.exercises[0].sets.some((s) => s.completed)).toBe(false);
       expect(unsaved.activeTimer).toBeNull();

@@ -6,7 +6,7 @@ import { useTrackerState } from "@/components/tracker-state";
 import { createClient } from "@/lib/supabase/client";
 import { setServiceWorkerAccount } from "@/lib/pwa";
 import type { SessionTrackerState } from "@/lib/workout-session";
-import { formatRest, getLocalDate, restOptionsSec, type ExerciseSet } from "@/lib/tracker";
+import { formatRest, getLocalDate, restOptionsSec, russianWord, type ExerciseSet } from "@/lib/tracker";
 import { SettingsInput } from "@/components/settings-input";
 import { TelegramSettings } from "@/components/telegram-settings";
 import { ReminderSettings } from "@/components/reminder-settings";
@@ -199,6 +199,7 @@ export default function SettingsPage() {
     const id = `habit-${crypto.randomUUID()}`;
     update((previous) => ({ ...previous, habits: [...previous.habits, { id, type: "habit", title: "Новая привычка", schedule: "", createdAt: getLocalDate() }] }));
   };
+  const activeHabitCount = state.habits.filter((habit) => !habit.archived).length;
 
   return <main className="shell appPage">
     <PageHeader eyebrow="Аккаунт" title="Профиль" actions={<HeaderAction onClick={signOut} icon={LogOut} label="Выйти" />} />
@@ -219,7 +220,7 @@ export default function SettingsPage() {
     <div hidden={section !== "habits"}>
     <Button block icon={Plus} onClick={addHabit}>Добавить привычку</Button>
 
-    <section className="settingsEditor"><div className="sectionHeading"><h2>Ритм дня</h2><span className="muted">{state.habits.filter((h) => !h.archived).length} действий</span></div><div className="settingsList">{[...state.habits].sort((a, b) => Number(Boolean(a.archived)) - Number(Boolean(b.archived))).map((habit, index, list) => <div key={habit.id}>{habit.archived && !list[index - 1]?.archived && <h3 className="archiveHeading">В архиве</h3>}<HabitEditor habit={habit} /></div>)}</div></section>
+    <section className="settingsEditor"><div className="sectionHeading"><h2>Ритм дня</h2><span className="muted">{activeHabitCount} {russianWord(activeHabitCount, "действие", "действия", "действий")}</span></div><div className="settingsList">{[...state.habits].sort((a, b) => Number(Boolean(a.archived)) - Number(Boolean(b.archived))).map((habit, index, list) => <div key={habit.id}>{habit.archived && !list[index - 1]?.archived && <h3 className="archiveHeading">В архиве</h3>}<HabitEditor habit={habit} /></div>)}</div></section>
     </div>
     <div hidden={section !== "program"}>
     <datalist id="exercise-names">{buildExerciseLibrary(state as SessionTrackerState).map((entry) => <option key={entry.key} value={entry.name} />)}</datalist>

@@ -121,6 +121,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
   const [editingWeightId, setEditingWeightId] = useState<string | null>(null);
   const [weightText, setWeightText] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [finishOpen, setFinishOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -179,6 +180,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
 
   if (!state || !sessionState) return <main className="wk"><p className="muted">Восстанавливаю тренировку…</p></main>;
   if (!session || !workout || !exercise) return <main className="wk"><p>Сессия не найдена.</p><Link className="btn btn-secondary" href="/workouts">Вернуться к программам</Link></main>;
+  if (leaving) return <main className="wk"><p className="muted">Закрываю тренировку…</p></main>;
   if (session.status !== "active") return <main className="wk"><p>Эта сессия уже закрыта.</p><Link className="btn btn-secondary" href={`/workout/${session.id}/summary`}>Открыть результат</Link></main>;
 
   const previous = lastPerformance(sessionState, exercise.name, workout.id);
@@ -188,7 +190,8 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
   const nextExercise = workout.exercises[session.activeExerciseIndex + 1];
   const nextGroups = nextExercise ? logicalSets(nextExercise) : [];
   const nextFirst = nextGroups[0]?.parts[0]?.set;
-  const nextPlan = nextExercise ? `${nextGroups.length} × ${nextFirst?.reps ?? "—"}${nextFirst?.weightKg != null ? ` · ${kgShort(nextFirst.weightKg)} кг` : ""}` : "";
+  const nextReps = nextGroups[0]?.paired ? `(${nextGroups[0].parts.map((part) => part.set.reps ?? "—").join(" + ")})` : String(nextFirst?.reps ?? "—");
+  const nextPlan = nextExercise ? `${nextGroups.length} × ${nextReps}${nextFirst?.weightKg != null ? ` · ${kgShort(nextFirst.weightKg)} кг` : ""}` : "";
   const hasRecorded = workout.exercises.some((item) => item.sets.some((set) => set.completed));
   const rest = sessionState.activeTimer && sessionState.activeTimer.sourceId?.startsWith(`${workout.id}:`) ? restoreRestTimer(sessionState.activeTimer, now) : null;
   const restSetId = sessionState.activeTimer?.sourceId?.split(":").at(-1);
@@ -232,7 +235,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
   const recordWarmupNow = () => {
     if (!warmup) return;
     const value = parseRepsInput(reps[warmup.id] ?? "");
-    if (value == null) { setError("Укажи целое число повторений от 1 до 100."); return; }
+    if (value == null) { setError("Укажите целое число повторений от 1 до 100."); return; }
     setError("");
     if (update((previousState) => recordWarmup(previousState as SessionTrackerState, session.id, exercise.id, warmup.id, value))) { setTouched(false); try { window.localStorage.removeItem(`${draftPrefix}${warmup.id}`); } catch { /* ignore */ } }
   };
@@ -259,13 +262,13 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
     for (const part of current.parts) {
       if (part.set.completed) continue;
       const value = parseRepsInput(reps[part.set.id] ?? "");
-      if (value == null) { setError(part.label ? `Повторы (${sideName(part.label).toLowerCase()}): целое число от 1 до 100.` : "Укажи целое число повторений от 1 до 100."); return; }
+      if (value == null) { setError(part.label ? `Повторы (${sideName(part.label).toLowerCase()}): целое число от 1 до 100.` : "Укажите целое число повторений от 1 до 100."); return; }
       entries.push({ setId: part.set.id, reps: value });
     }
     setError("");
     const liveRecord = current.parts.map((part) => { const entry = entries.find((item) => item.setId === part.set.id); return entry ? detectLiveRecord(sessionState, exercise, { ...part.set, reps: entry.reps, completed: true }) : null; }).find(Boolean) ?? null;
     const saved = update((previousState) => recordLogicalSet(previousState as SessionTrackerState, session.id, exercise.id, entries));
-    if (!saved) { setError("Не удалось сохранить подход. Черновик оставлен, повтори действие."); return; }
+    if (!saved) { setError("Не удалось сохранить подход. Черновик оставлен, повторите действие."); return; }
     if (liveRecord) setRecordNote({ id: Date.now(), text: liveRecord.kind === "weight" ? `Рекорд веса: ${String(liveRecord.value).replace(".", ",")} кг (было ${String(liveRecord.previous).replace(".", ",")})` : `Рекорд по расчётному максимуму: ${String(liveRecord.value).replace(".", ",")} кг (было ${String(liveRecord.previous).replace(".", ",")})` });
     for (const entry of entries) { try { window.localStorage.removeItem(`${draftPrefix}${entry.setId}`); } catch { /* ignore */ } }
     setTouched(false);
@@ -287,13 +290,15 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
       : true;
     if (saved) router.push("/workouts");
   };
-  const commitFinish = () => { setFinishOpen(false); const saved = update((previousState) => finishWorkoutSession(previousState as SessionTrackerState, session.id)); if (saved) router.push(`/workout/${session.id}/summary`); };
+  const commitFinish = () => { setFinishOpen(false); setLeaving(true); const saved = update((previousState) => finishWorkoutSession(previousState as SessionTrackerState, session.id)); if (saved) router.push(`/workout/${session.id}/summary`); else setLeaving(false); };
   const askFinish = () => { setMenuOpen(false); if (!hasRecorded) { setError("Пока нет записанных подходов. Запишите подход или отмените тренировку."); return; } setFinishOpen(true); };
   const cancel = async () => {
     setMenuOpen(false);
     if (!(await confirm("Записанные подходы останутся в журнале в «Отменённых», но не попадут в статистику и недельную цель.", { title: "Отменить тренировку?", danger: true, confirmLabel: "Отменить тренировку", cancelLabel: "Продолжить" }))) return;
+    setLeaving(true);
     const saved = update((previousState) => cancelWorkoutSession(previousState as SessionTrackerState, session.id));
     if (saved) router.push("/workouts");
+    else setLeaving(false);
   };
 
   const recordLabel = warmup ? `Записать разминку ${reps[warmup.id] || "—"}` : current ? `Записать ${current.parts.filter((part) => !part.set.completed).map((part) => reps[part.set.id] || "—").join(" + ")}` : "";
@@ -311,7 +316,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
     <div className="wkTabs" ref={tabsRef} role="group" aria-label="Упражнения">
       {workout.exercises.map((item, index) => {
         const done = item.sets.length > 0 && item.sets.every((set) => set.completed);
-        return <button type="button" key={item.id} className={`wkTab${done ? " done" : ""}`} aria-current={index === session.activeExerciseIndex} aria-label={`Упражнение ${index + 1}: ${item.name}${done ? ", выполнено" : ""}`} onClick={() => update((previousState) => goToExercise(previousState as SessionTrackerState, session.id, index))}>{done ? <Check size={18} /> : index + 1}</button>;
+        return <button type="button" key={item.id} className={`wkTab${done ? " done" : ""}`} aria-current={index === session.activeExerciseIndex ? "true" : undefined} aria-label={`Упражнение ${index + 1}: ${item.name}${done ? ", выполнено" : ""}`} onClick={() => update((previousState) => goToExercise(previousState as SessionTrackerState, session.id, index))}>{done ? <Check size={18} /> : index + 1}</button>;
       })}
     </div>
     <div className="workoutProgress"><span>Упражнение {session.activeExerciseIndex + 1} из {workout.exercises.length}</span><span>{exerciseDone ? "Готово" : warmup ? `Разминка ${(exercise.warmups?.findIndex((item) => item.id === warmup.id) ?? 0) + 1} из ${exercise.warmups?.length ?? 1}` : `Подход ${Math.max(1, currentIndex + 1)} из ${groups.length}`}</span></div>

@@ -8,6 +8,7 @@ import { useTrackerState } from "@/components/tracker-state";
 import { Notice, PageHeader, StatTile, useConfirm } from "@/components/ui";
 import { calculateWorkoutTotals, formatLocalDate, normalizeDecimalInput, russianWord, type ExerciseSet, type WeightMode } from "@/lib/tracker";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { logicalSets } from "@/lib/workout-flow";
 import { correctHistoricalSet, removeHistoricalExercise, removeHistoricalSet, removeHistoricalWorkout, type SessionTrackerState } from "@/lib/workout-session";
 import { AppSelect } from "@/components/app-select";
 
@@ -37,6 +38,12 @@ function SetFields({ draft, change }: { draft: SetDraft; change: (patch: Partial
 }
 
 const partTitle = (set: ExerciseSet) => set.component === "compound-a" ? " · правая" : set.component === "compound-b" ? " · левая" : "";
+function setPlace(exercise: { sets: ExerciseSet[] }, setId: string, index: number) {
+  const group = logicalSets(exercise).find((item) => item.parts.some((part) => part.set.id === setId));
+  const part = group?.parts.find((item) => item.set.id === setId);
+  const side = part?.label === "A" ? "правую" : part?.label === "B" ? "левую" : "";
+  return { number: group?.number ?? index + 1, side, paired: Boolean(group?.paired), mark: group?.paired ? `${group.number}${part?.label === "A" ? "П" : "Л"}` : String(index + 1) };
+}
 const modeText = (set: ExerciseSet) => set.weightMode === "per-hand" ? "на сторону" : set.weightMode === "total" ? "общий вес" : "";
 
 export default function JournalWorkoutPage({ params }: { params: Promise<{ sessionId: string }> }) {
@@ -116,7 +123,9 @@ export default function JournalWorkoutPage({ params }: { params: Promise<{ sessi
     if (!exercise) return;
     const lastSet = exercise.sets.length <= 1;
     const lastExercise = lastSet && workout!.exercises.length <= 1;
-    const text = lastExercise ? "Это последний подход в записи. Удалить всю тренировку из журнала?" : lastSet ? `Это последний подход. Удалить упражнение «${exercise.name}» из записи?` : `Удалить подход ${index + 1} из «${exercise.name}»? Объём пересчитается.`;
+    const place = setPlace(exercise, setId, index);
+    const target = place.side ? `${place.side} часть подхода ${place.number}` : `подход ${place.number}`;
+    const text = lastExercise ? "Это последний подход в записи. Удалить всю тренировку из журнала?" : lastSet ? `Это последний подход. Удалить упражнение «${exercise.name}» из записи?` : `Удалить ${target} из «${exercise.name}»? Объём пересчитается.`;
     if (!(await confirm(text, { danger: true }))) return;
     setEditing(null);
     const saved = update((previous) => removeHistoricalSet(previous as SessionTrackerState, workoutId, exerciseId, setId));
@@ -142,6 +151,7 @@ export default function JournalWorkoutPage({ params }: { params: Promise<{ sessi
   const editedSet = editedExercise?.sets.find((item) => item.id === editing?.setId);
   const editedKey = editing ? keyOf(editing.exerciseId, editing.setId) : "";
   const editedDraft = editedSet ? drafts[editedKey] ?? draftOf(editedSet) : undefined;
+  const editedPlace = editing && editedExercise ? setPlace(editedExercise, editing.setId, editing.index) : undefined;
   const closeEdit = () => { if (editing) clearDraft(editedKey); setEditing(null); };
   return <main className="shell appPage">
     <Link className="backLink" href="/journal"><ArrowLeft size={18} /> Журнал</Link>
@@ -154,13 +164,13 @@ export default function JournalWorkoutPage({ params }: { params: Promise<{ sessi
     {totals.unscoredSets > 0 && <p className="muted">Объём не считает {totals.unscoredSets} {russianWord(totals.unscoredSets, "подход", "подхода", "подходов")}: нет веса, повторов или способа учёта.</p>}
     {storageError && <Notice tone="warning">{storageError}</Notice>}
     {message && !editing && !addition && <Notice tone={problem(message) ? "warning" : "success"}>{message}</Notice>}
-    {workout.exercises.map((exercise) => <section className="historyExerciseCard" key={exercise.id}>
-      <header><h2>{exercise.name}</h2><span>{exercise.sets.filter((set) => set.completed).length}/{exercise.sets.length}</span></header>
+    {workout.exercises.map((exercise) => { const groups = logicalSets(exercise); return <section className="historyExerciseCard" key={exercise.id}>
+      <header><h2>{exercise.name}</h2><span>{groups.filter((group) => group.completed).length}/{groups.length}</span></header>
       {exercise.note ? <p className="muted warmupLine">Заметка: {exercise.note}</p> : null}
       {exercise.warmups?.some((warmup) => warmup.completed) ? <p className="muted warmupLine">Разминка (не в статистике): {exercise.warmups.filter((warmup) => warmup.completed).map((warmup) => `${warmup.weightKg == null ? "—" : String(warmup.weightKg).replace(".", ",")}×${warmup.reps ?? "—"}`).join(", ")}</p> : null}
       <ul className="setList">{exercise.sets.map((set, index) => <li key={set.id}>
         <button type="button" className={`setRow${set.completed ? "" : " pending"}`} aria-label={`Править подход ${index + 1}${partTitle(set)}: ${exercise.name}`} onClick={() => { setMessage(""); setEditing({ exerciseId: exercise.id, setId: set.id, index }); }}>
-          <span className="setRowNo">{index + 1}</span>
+          <span className="setRowNo">{setPlace(exercise, set.id, index).mark}</span>
           <span className="setRowMain"><strong>{set.weightKg == null ? "—" : String(set.weightKg).replace(".", ",")} × {set.reps ?? "—"}</strong><small>{[modeText(set), partTitle(set).replace(" · ", ""), set.completed ? "" : "не выполнен", set.note].filter(Boolean).join(" · ")}</small></span>
           {set.completed ? <Check size={18} className="okIcon" /> : null}
           <Pencil size={16} className="mutedIcon" />
@@ -170,12 +180,12 @@ export default function JournalWorkoutPage({ params }: { params: Promise<{ sessi
         <Button size="sm" icon={Plus} onClick={() => void beginAddition(exercise.id)}>Добавить подход</Button>
         <Button size="sm" variant="ghost" icon={Trash2} onClick={() => void removeExercise(exercise.id, exercise.name)}>Удалить упражнение</Button>
       </div>
-    </section>)}
+    </section>; })}
     <div className="journalFoot">
       <Button block icon={Plus} onClick={() => void beginAddition()}>Добавить упражнение в историю</Button>
       <Button block variant="danger" icon={Trash2} onClick={() => void removeWorkout()}>Удалить тренировку</Button>
     </div>
-    <Sheet open={Boolean(editing && editedSet)} onClose={closeEdit} title={editing && editedExercise ? `${editedExercise.name}, подход ${editing.index + 1}${editedSet ? partTitle(editedSet) : ""}` : undefined}>
+    <Sheet open={Boolean(editing && editedSet)} onClose={closeEdit} title={editing && editedExercise && editedPlace ? `${editedExercise.name}, подход ${editedPlace.number}${editedSet ? partTitle(editedSet) : ""}` : undefined}>
       {editing && editedSet && editedExercise && editedDraft && <form className="historySet sheetForm" onSubmit={(event) => saveSet(event, editing.exerciseId, editing.setId)} aria-label={`${editedExercise.name}, подход ${editing.index + 1}`}>
         <SetFields draft={editedDraft} change={(patch) => setDrafts((previous) => ({ ...previous, [editedKey]: { ...(previous[editedKey] ?? draftOf(editedSet)), ...patch } }))} />
         {message && problem(message) ? <p className="wkError" role="alert">{message}</p> : null}

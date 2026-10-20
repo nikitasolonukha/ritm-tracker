@@ -275,7 +275,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
     const next = previousState as SessionTrackerState;
     const timer = next.activeTimer;
     if (!timer) return previousState;
-    const mutation = createRestTimerCommand(timer, action, new Date().toISOString(), `Ритм: отдых завершен после ${exercise.name}. Открой тренировку для следующего шага.`);
+    const mutation = createRestTimerCommand(timer, action, new Date().toISOString(), `Ритм: отдых завершён после ${exercise.name}. Откройте тренировку для следующего шага.`);
     if (!mutation) return previousState;
     const outbox = next.outbox.map((item) => item.entityId === timer.sourceId && ["timer.rescheduled", "timer.cancelled"].includes(item.type) && item.status === "pending" ? { ...item, status: "cancelled" as const } : item);
     return { ...next, activeTimer: mutation.timer, outbox: [...outbox, mutation.command] };

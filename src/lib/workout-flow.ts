@@ -127,7 +127,7 @@ export function recordSet(state: SessionTrackerState, sessionId: string, exercis
         sessionId,
         dueAt,
         expiresAt: dueAt ? new Date(new Date(dueAt).getTime() + 120000).toISOString() : undefined,
-        message: `Ритм: отдых завершен после ${context.exercise.name}. Открой тренировку для следующего шага.`,
+        message: `Ритм: отдых завершён после ${context.exercise.name}. Откройте тренировку для следующего шага.`,
       },
     }],
   };

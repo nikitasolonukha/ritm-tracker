@@ -14,6 +14,7 @@ import { habitStreaks } from "@/lib/streaks";
 import { weekOverview } from "@/lib/week-overview";
 import type { TrackerState } from "@/lib/storage";
 import { calculateWorkoutTotals, formatLocalDate, getLocalDate, russianWord, visibleCopy, type HabitCompletion } from "@/lib/tracker";
+import { logicalSets } from "@/lib/workout-flow";
 import { suggestNextTemplate, type SessionTrackerState } from "@/lib/workout-session";
 
 type Habit = TrackerState["habits"][number];
@@ -46,7 +47,7 @@ function WeekStrip({ dates, today, selected, active, onSelect }: { dates: string
       onClick={() => onSelect(date)}
     >
       <span>{format(date, { weekday: "short" })}</span>
-      <strong>{date.slice(-2)}</strong>
+      <strong>{Number(date.slice(-2))}</strong>
       {active.has(date) && <i aria-label="Есть активность" />}
     </button>)}
   </section>;
@@ -90,8 +91,8 @@ function SleepCard({ summary, today, update }: { summary: SleepSummary; today: s
         <p className="muted">{summary.last ? `Эта ночь: ${formatSleep(summary.last.hours)}` : asleep ? `Лёг в ${clock(new Date(asleep))}` : "Нет отметки за эту ночь"}{summary.averageHours != null ? ` · в среднем ${formatSleep(summary.averageHours)}` : ""}</p>
       </div>
     </div>
-    {summary.week.length > 0 && <div className="sleepBars" role="img" aria-label={`Сон за неделю: ${summary.week.map((night) => `${night.date.slice(-2)}-е ${formatSleep(night.hours)}`).join(", ")}`}>
-      {summary.week.map((night) => <span key={night.date} style={{ height: `${Math.max(8, (night.hours / peak) * 100)}%` }} title={`${night.date.slice(-2)}: ${formatSleep(night.hours)}`} />)}
+    {summary.week.length > 0 && <div className="sleepBars" role="img" aria-label={`Сон за неделю: ${summary.week.map((night) => `${Number(night.date.slice(-2))}-е ${formatSleep(night.hours)}`).join(", ")}`}>
+      {summary.week.map((night) => <span key={night.date} style={{ height: `${Math.max(8, (night.hours / peak) * 100)}%` }} title={`${Number(night.date.slice(-2))}-е: ${formatSleep(night.hours)}`} />)}
     </div>}
     <div className="sleepActions">
       <Button icon={Moon} onClick={() => update((previous) => markSleepEvent(previous, "bedtime"))}>{asleep && !summary.wokeAt ? "Отменить «лёг»" : "Лёг спать"}</Button>
@@ -146,7 +147,7 @@ export default function TodayPage() {
   const nextMilestone = [14, 28, 60, 90].find((d) => d > streaks.current) ?? Math.ceil((streaks.current + 1) / 30) * 30;
   const planTitle = selectedDate !== today ? "План на этот день" : resolved === habits.length ? "План дня закрыт" : "План дня";
   const showWorkout = selectedDate === today && (active || workoutHabits.length > 0);
-  const setsPlanned = template ? template.exercises.reduce((sum, exercise) => sum + exercise.sets.length, 0) : 0;
+  const setsPlanned = template ? template.exercises.reduce((sum, exercise) => sum + logicalSets(exercise).length, 0) : 0;
   return <main className="shell appPage todayPage">
     <PageHeader eyebrow={format(selectedDate, { day: "numeric", month: "long" })} title={selectedDate === today ? "Сегодня" : "Выбранный день"} />
     {storageError && <Notice tone="warning">{storageError}</Notice>}
@@ -156,7 +157,7 @@ export default function TodayPage() {
       <div className="heroText">
         <span className="heroEyebrow"><Dumbbell size={16} />{active ? "Тренировка идёт" : "Тренировка сегодня"}</span>
         <h2>{activeWorkout?.title ?? template?.title ?? workoutHabits[0]?.title ?? "Тренировка"}</h2>
-        <p>{active ? "Продолжить с того места, где остановились." : template ? `${rotation ? "Дальше по очереди · " : ""}${template.exercises.length} ${russianWord(template.exercises.length, "упражнение", "упражнения", "упражнений")} · ${setsPlanned} подходов${rotation ? (suggestion?.lastDate ? ` · в прошлый раз ${formatLocalDate(suggestion.lastDate)}` : " · ещё не делали") : " по плану"}` : "Выберите программу"}</p>
+        <p>{active ? "Продолжить с того места, где остановились." : template ? `${rotation ? "Дальше по очереди · " : ""}${template.exercises.length} ${russianWord(template.exercises.length, "упражнение", "упражнения", "упражнений")} · ${setsPlanned} ${russianWord(setsPlanned, "подход", "подхода", "подходов")}${rotation ? (suggestion?.lastDate ? ` · в прошлый раз ${formatLocalDate(suggestion.lastDate)}` : " · ещё не делали") : " по плану"}` : "Выберите программу"}</p>
       </div>
       {active
         ? <Link className="btn btn-primary btn-lg btn-block" href={`/workout/${active.id}`}><Play size={22} />Продолжить тренировку</Link>

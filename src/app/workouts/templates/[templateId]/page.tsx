@@ -18,17 +18,21 @@ const weightText = (set: ExerciseSet) => set.weightKg == null ? "вес не у�
 
 /** «4 × 8 · 12,5 кг» для обычных подходов и «2 × A 8·45 + B 12·20» для пар. Подряд идущие одинаковые подходы схлопываются. */
 function planRows(exercise: Exercise) {
-  const rows: Array<{ key: string; count: number; reps: string; detail: string }> = [];
+  const rows: Array<{ key: string; count: number; reps: string; detail: string; paired: boolean }> = [];
   for (const group of logicalSets(exercise)) {
     const parts = group.parts.map((part) => part.set);
     const key = parts.map((set) => `${set.weightKg}|${set.reps}|${set.weightMode ?? ""}`).join("+");
     const last = rows.at(-1);
     if (last?.key === key) { last.count += 1; continue; }
     rows.push(group.paired
-      ? { key, count: 1, reps: parts.map((set) => String(set.reps ?? "—")).join(" + "), detail: parts.every((set) => set.weightKg === parts[0].weightKg) ? `${weightText(parts[0])} · правая и левая` : parts.map((set, index) => `${group.parts[index].label === "A" ? "правая" : "левая"}: ${weightText(set)}`).join(" · ") }
-      : { key, count: 1, reps: String(parts[0].reps ?? "—"), detail: weightText(parts[0]) });
+      ? { key, count: 1, paired: true, reps: parts.map((set) => String(set.reps ?? "—")).join(" + "), detail: parts.every((set) => set.weightKg === parts[0].weightKg) ? `${weightText(parts[0])} · правая и левая` : parts.map((set, index) => `${group.parts[index].label === "A" ? "правая" : "левая"}: ${weightText(set)}`).join(" · ") }
+      : { key, count: 1, paired: false, reps: String(parts[0].reps ?? "—"), detail: weightText(parts[0]) });
   }
   return rows;
+}
+
+function planFormula(row: { count: number; reps: string; paired: boolean }) {
+  return row.paired ? `${row.count}×(${row.reps})` : `${row.count}×${row.reps}`;
 }
 
 export default function TemplatePage({ params }: { params: Promise<{ templateId: string }> }) {
@@ -53,7 +57,7 @@ export default function TemplatePage({ params }: { params: Promise<{ templateId:
         <div className="planBody">
           <div className="planHead"><h2>{exercise.name}</h2><ExercisePhoto name={exercise.name} size={56} /></div>
           {(details || hint) && <p>{details || hint}</p>}
-          <ul className="planRows">{planRows(exercise).map((row) => <li key={row.key}><b>{row.count}×{row.reps}</b><span>{row.detail}</span></li>)}</ul>
+          <ul className="planRows">{planRows(exercise).map((row) => <li key={row.key}><b>{planFormula(row)}</b><span>{row.detail}</span></li>)}</ul>
           <p className="planRest"><Clock size={13} /> отдых {formatRest(exercise.restSec ?? 180)}</p>
         </div>
       </article>;

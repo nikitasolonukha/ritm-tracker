@@ -96,7 +96,7 @@
 .workoutProgress strong { color: var(--text); font-weight: 650; }
 .wkCard { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); padding: var(--s-5) var(--s-4); border-radius: var(--r-lg); background: var(--card-sheen), var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 .wkCard h1 { font-size: var(--fs-2xl); overflow-wrap: anywhere; }
-.wkLast { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.wkLast { margin: 0; color: var(--muted); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .wkLast b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .wkRibbon { display: flex; gap: 6px; }
 .wkRibbon span { flex: 1; height: 8px; border-radius: var(--r-pill); background: var(--surface-3); font-size: 0; }
@@ -182,7 +182,7 @@
 .planRows { display: grid; gap: 4px; margin: var(--s-2) 0 0; padding: 0; list-style: none; }
 .planRows li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--s-3); }
 .planRows b { font-size: var(--fs-md); font-weight: 700; font-variant-numeric: tabular-nums; }
-.planRows span { color: var(--muted); font-size: var(--fs-sm); }
+.planRows span { min-width: 0; color: var(--muted); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .planRest { display: flex; align-items: center; gap: 6px; margin-top: var(--s-1) !important; }
 
 /* Профиль и редакторы */
@@ -229,7 +229,7 @@
 .setRowNo { display: grid; flex: 0 0 28px; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--surface-3); color: var(--muted); font-size: var(--fs-sm); font-weight: 700; font-variant-numeric: tabular-nums; }
 .setRowMain { display: grid; flex: 1; gap: 1px; min-width: 0; }
 .setRowMain strong { font-size: var(--fs-md); font-weight: 650; font-variant-numeric: tabular-nums; }
-.setRowMain small { overflow: hidden; color: var(--muted); font-size: var(--fs-xs); text-overflow: ellipsis; white-space: nowrap; }
+.setRowMain small { color: var(--muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .okIcon { color: var(--ok); }
 .mutedIcon { color: var(--muted); }
 .exerciseFoot { display: flex; flex-wrap: wrap; gap: var(--s-2); }
@@ -261,7 +261,7 @@
 .obsMain { display: grid; gap: 2px; min-width: 0; padding: var(--s-3) var(--s-4); border: 0; background: transparent; color: var(--text); text-align: left; }
 .obsMain strong { font-size: var(--fs-md); }
 .obsMain span { color: var(--muted); font-size: var(--fs-sm); }
-.obsMain small { overflow: hidden; color: var(--muted); font-size: var(--fs-sm); text-overflow: ellipsis; white-space: nowrap; }
+.obsMain small { color: var(--muted); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 
 
 .wkWide { grid-column: 1 / -1; }

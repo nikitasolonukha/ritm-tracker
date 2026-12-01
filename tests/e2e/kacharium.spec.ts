@@ -246,6 +246,31 @@ test.describe("promo on login", () => {
   });
 });
 
+test.describe("desktop centring", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+  test("content is centred next to the sidebar; onboarding and its buttons are centred in the window", async ({ page }, info) => {
+    test.skip(info.project.name !== "chromium", "один десктопный вьюпорт");
+    // Центр блока по горизонтали (без внутренних отступов).
+    const centre = (selector: string) => page.locator(selector).first().evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      const style = getComputedStyle(node);
+      return Math.round((rect.left + parseFloat(style.paddingLeft) + rect.right - parseFloat(style.paddingRight)) / 2);
+    });
+    await page.goto("/onboarding");
+    for (const selector of [".onboardingCard", ".onboardingActions"]) expect(Math.abs(await centre(selector) - 720), selector).toBeLessThanOrEqual(8);
+    await page.getByRole("button", { name: "Пропустить" }).click();
+    await expect(page).toHaveURL(/\/today$/);
+    const sidebar = await page.locator(".bottomNav").evaluate((node) => node.getBoundingClientRect().right);
+    const area = Math.round((Math.max(260, sidebar) + 1440) / 2);
+    for (const route of ["/today", "/progress", "/settings", "/pro"]) {
+      await page.goto(route);
+      expect(Math.abs(await centre("main.shell") - (260 + 1440) / 2), route).toBeLessThanOrEqual(12);
+      expect(area).toBeGreaterThan(800);
+    }
+    expect(Math.abs(await centre(".paywall") - (260 + 1440) / 2), "/pro card").toBeLessThanOrEqual(12);
+  });
+});
+
 test.describe("streaks", () => {
   test("milestone sheet shows once per milestone", async ({ page }) => {
     await seed(page, { closedDaysAgo: [1, 2, 3] });

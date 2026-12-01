@@ -283,7 +283,12 @@ button.dayCapsule { display: grid; width: 100%; min-width: 0; min-height: 64px; 
 
 /* Компьютер: боковая навигация */
 @media (min-width: 900px) {
-  .shell { margin-left: 260px; width: min(calc(100% - 300px), 720px); max-width: none; padding-bottom: 48px; }
+  /* Контент по центру области справа от боковой навигации (260 px). */
+  .shell { margin-left: calc(260px + max(0px, (100% - 260px - 840px) / 2)); width: min(calc(100% - 300px), 840px); max-width: none; padding-bottom: 48px; }
+  /* Без боковой навигации (онбординг, приглашение) — по центру окна. */
+  .shell:not(:has(.bottomNav)) { margin-inline: auto; }
+  .onboarding, .proPage .paywall { width: 100%; max-width: 560px; margin-inline: auto; }
+  .onboardingActions { margin-inline: auto; }
   .authShell { margin-left: auto; }
   .appPage:has(.globalRest) { padding-bottom: 120px; }
   .bottomNav { top: 24px; right: auto; bottom: 24px; left: 24px; display: flex; width: 208px; height: auto; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r); }

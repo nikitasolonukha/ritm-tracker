@@ -101,6 +101,7 @@ export function ExerciseDemo({ name, size = 160, fallback, priority }: { name: s
   const reduced = useReducedMotion();
   const playable = Boolean(demo && (demo.webm || demo.mp4) && !reduced);
   const video = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
   // Видео начинает грузиться только в зоне видимости (preload="none" + play по IntersectionObserver).
   useEffect(() => {
     const element = video.current;
@@ -110,8 +111,11 @@ export function ExerciseDemo({ name, size = 160, fallback, priority }: { name: s
     return () => observer.disconnect();
   }, [playable, demo?.key]);
   if (demo && playable) {
-    return <span className="exerciseDemo" style={{ width: size, height: size }} aria-hidden="true">
-      <video ref={video} width={size} height={size} muted playsInline loop preload="none" poster={demo.poster} data-demo={demo.key}>
+    // Постер лежит картинкой под видео: виден, даже если браузер не умеет ни webm, ни mp4.
+    return <span className="exerciseDemo hasVideo" style={{ width: size, height: size }} aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element -- постер фиксированного размера */}
+      {demo.poster && !playing ? <img src={demo.poster} width={size} height={size} alt="" decoding="async" {...loadingProps(priority)} /> : null}
+      <video ref={video} width={size} height={size} muted playsInline loop preload="none" poster={demo.poster} data-demo={demo.key} onPlaying={() => setPlaying(true)}>
         {demo.webm ? <source src={demo.webm} type="video/webm" /> : null}
         {demo.mp4 ? <source src={demo.mp4} type="video/mp4" /> : null}
       </video>

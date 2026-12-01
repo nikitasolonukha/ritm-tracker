@@ -390,8 +390,9 @@
 .weekCard { display: grid; gap: var(--s-2); margin-bottom: var(--s-4); color: var(--text); text-decoration: none; }
 .weekCard .sectionHeading { margin: 0; }
 .weekStats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); margin: 0; }
-.weekStats div { min-width: 0; padding: var(--s-2) var(--s-3); border-radius: var(--r); background: var(--surface-2); }
-.weekStats dt { overflow: hidden; color: var(--muted); font-size: var(--fs-xs); text-overflow: ellipsis; white-space: nowrap; }
+.weekStats div { display: grid; align-content: space-between; min-width: 0; padding: var(--s-2) var(--s-3); border-radius: var(--r); background: var(--surface-2); }
+/* Подпись переносится, а не обрезается многоточием («Дни закрыты»). */
+.weekStats dt { color: var(--muted); font-size: var(--fs-xs); line-height: 1.25; overflow-wrap: break-word; }
 .weekStats dd { margin: 2px 0 0; overflow: hidden; font-size: var(--fs-xl); font-weight: 750; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
 .weekStats dd small { color: var(--muted); font-size: var(--fs-sm); font-weight: 500; }
 

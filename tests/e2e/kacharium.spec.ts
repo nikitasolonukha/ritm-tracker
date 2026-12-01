@@ -566,3 +566,18 @@ for (const width of [360, 390]) {
     });
   });
 }
+
+for (const width of [360, 390]) {
+  test.describe(`today week stats ${width}`, () => {
+    test.use({ viewport: { width, height: 844 }, isMobile: true, hasTouch: true });
+    test(`week stat labels and values are not cut at ${width}px`, async ({ page }, info) => {
+      test.skip(info.project.name !== "chromium", "вьюпорты задаются здесь");
+      await seed(page, { history: true, closedDaysAgo: [0, 1] });
+      await page.goto("/today");
+      await expect(page.locator(".weekStats")).toBeVisible();
+      await expect(page.locator(".weekStats dt").filter({ hasText: "Дни закрыты" })).toHaveCount(1);
+      const cut = await page.locator(".weekStats").evaluate((root) => Array.from(root.querySelectorAll<HTMLElement>("dt, dd")).filter((node) => node.scrollWidth > node.clientWidth + 1).map((node) => node.textContent));
+      expect(cut).toEqual([]);
+    });
+  });
+}

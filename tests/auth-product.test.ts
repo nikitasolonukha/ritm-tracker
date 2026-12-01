@@ -265,3 +265,20 @@ test("auth outages never open private pages, leak internals, or strand the publi
     for (const path of ["/login", "/register", "/update-password"]) assert.equal((await handler.run(path)).headers.get("x-middleware-next"), "1");
   }
 });
+
+test("promo redeem: no session is 401, a service failure is not a 5xx and keeps the code retryable", async () => {
+  const entitlements = await import("../src/lib/entitlements.ts");
+  const redeem = (user: { id: string } | null, rpc: { data: unknown; error: unknown }) => loadHandler("../src/app/api/promo/redeem/route.ts", {
+    "@/lib/supabase/server": { createClient: async () => ({ auth: { getUser: async () => ({ data: { user } }) }, rpc: async () => rpc }) },
+    "@/lib/entitlements": entitlements,
+  }, configured).POST as (request: InstanceType<typeof NextRequest>) => Promise<Response>;
+  const request = () => new NextRequest(`${origin}/api/promo/redeem`, { method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify({ code: "KACH01" }) });
+  assert.equal((await redeem(null, { data: null, error: null })(request())).status, 401);
+  const failed = await redeem({ id: "fixture" }, { data: null, error: { message: "function missing" } })(request());
+  assert.equal(failed.status, 200);
+  const body = await failed.json() as { status: string };
+  assert.equal(body.status, "unavailable");
+  assert.equal(entitlements.isFinalRedeemStatus(body.status), false);
+  const applied = await redeem({ id: "fixture" }, { data: { status: "applied", plan: "pro", until: null }, error: null })(request());
+  assert.equal((await applied.json() as { status: string }).status, "applied");
+});

@@ -5,6 +5,7 @@ import { useTrackerState } from "./tracker-state";
 import { effectiveEntitlement, FREE, isFinalRedeemStatus, PENDING_PROMO_KEY, readEntitlementCache, readPendingPromo, type Entitlement, type RedeemStatus } from "@/lib/entitlements";
 
 const cacheKey = (userId: string) => `ritm:entitlement:${userId}`;
+const AUTH_PAGES = ["/login", "/register", "/update-password"];
 
 type Loaded = { entitlement: Entitlement; billing: boolean; ready: boolean };
 
@@ -16,8 +17,9 @@ export function useEntitlement() {
   const { userId } = useTrackerState();
   const [value, setValue] = useState<Loaded>({ entitlement: effectiveEntitlement(FREE, false), billing: false, ready: false });
 
-  const refresh = useCallback(async () => {
-    if (!userId) return;
+  /** Обновляет доступ; `true` — сервер подтвердил сессию (ответ 200). */
+  const refresh = useCallback(async (): Promise<boolean> => {
+    if (!userId) return false;
     try {
       const response = await fetch("/api/entitlement", { cache: "no-store" });
       if (!response.ok) throw new Error(String(response.status));
@@ -25,20 +27,22 @@ export function useEntitlement() {
       const next = { entitlement: body.entitlement ?? FREE, billing: body.billing === true };
       try { window.localStorage.setItem(cacheKey(userId), JSON.stringify({ ...next, fetchedAt: new Date().toISOString() })); } catch { /* приватный режим */ }
       setValue({ entitlement: effectiveEntitlement(next.entitlement, next.billing), billing: next.billing, ready: true });
+      return true;
     } catch {
       let cached = null;
       try { cached = readEntitlementCache(window.localStorage.getItem(cacheKey(userId)), new Date()); } catch { /* нет хранилища */ }
       // Без ответа сервера: если оплата не была включена (или ответа не было ни разу) — полный доступ.
       const billing = cached?.billing ?? false;
       setValue({ entitlement: effectiveEntitlement(cached?.entitlement ?? FREE, billing), billing, ready: true });
+      return false;
     }
   }, [userId]);
 
   const redeem = useCallback(async (code: string): Promise<RedeemStatus | "network"> => {
     try {
       const response = await fetch("/api/promo/redeem", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }) });
-      const body = await response.json() as { status?: RedeemStatus };
-      if (!body.status) return "network";
+      const body = await response.json() as { status?: RedeemStatus | "unavailable" };
+      if (!body.status || body.status === "unavailable") return "network";
       await refresh();
       return body.status;
     } catch { return "network"; }
@@ -57,8 +61,9 @@ export function useEntitlement() {
     if (!userId) return;
     let cancelled = false;
     void (async () => {
-      await refresh();
-      if (cancelled || userId === "demo") return;
+      const authed = await refresh();
+      // Гасим только при подтверждённой сессии, с сохранённым кодом и не на страницах входа.
+      if (cancelled || userId === "demo" || !authed || AUTH_PAGES.includes(window.location.pathname)) return;
       let pending = null;
       try { pending = readPendingPromo(window.localStorage.getItem(PENDING_PROMO_KEY)); } catch { /* нет хранилища */ }
       if (!pending) return;

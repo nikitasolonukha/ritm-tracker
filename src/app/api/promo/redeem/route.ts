@@ -21,7 +21,8 @@ export async function POST(request: NextRequest) {
   try { code = parsePromoCode((JSON.parse(text) as { code?: string }).code); } catch { return respond({ error: "invalid_json" }, 400); }
   if (!code) return respond({ status: "invalid" });
   const { data, error } = await supabase.rpc("redeem_promo_code", { p_code: code });
-  if (error) return respond({ error: "unavailable" }, 503);
+  // Сбой сервиса (база, функция) — не 5xx: клиент оставит код и попробует при следующем запуске.
+  if (error) return respond({ status: "unavailable" });
   const result = (data ?? {}) as { status?: string; plan?: string; until?: string | null };
   return respond({ status: result.status ?? "invalid", plan: result.plan ?? "free", until: result.until ?? null }, result.status === "rate_limited" ? 429 : 200);
 }

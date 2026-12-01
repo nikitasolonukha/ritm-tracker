@@ -228,6 +228,24 @@ test.describe("weight mode", () => {
   });
 });
 
+test.describe("promo on login", () => {
+  test("no redeem call and no 5xx on /login, even with a saved promo code", async ({ page }) => {
+    const calls: string[] = [];
+    const failures: string[] = [];
+    page.on("response", (response) => {
+      const url = new URL(response.url());
+      if (url.pathname === "/api/promo/redeem") calls.push(String(response.status()));
+      if (url.pathname.startsWith("/api/") && response.status() >= 500) failures.push(`${url.pathname} ${response.status()}`);
+    });
+    await page.goto("/login");
+    await page.evaluate(() => localStorage.setItem("ritm:pending-promo", JSON.stringify({ code: "KACH01", savedAt: new Date().toISOString() })));
+    await page.reload();
+    await page.waitForTimeout(1500);
+    expect(calls, "redeem без сессии не вызывается").toEqual([]);
+    expect(failures).toEqual([]);
+  });
+});
+
 test.describe("streaks", () => {
   test("milestone sheet shows once per milestone", async ({ page }) => {
     await seed(page, { closedDaysAgo: [1, 2, 3] });

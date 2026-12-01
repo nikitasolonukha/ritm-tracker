@@ -82,7 +82,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { border-color
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; } }
 
 /* Раскладка страницы */
-.shell { width: 100%; max-width: 720px; margin: 0 auto; padding: 16px 16px var(--nav-space); }
+.shell { width: 100%; max-width: 720px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) var(--nav-space) max(16px, env(safe-area-inset-left)); }
 .appPage { min-height: 100dvh; }
 .appPage:has(.globalRest) { padding-bottom: calc(var(--nav-space) + 64px); }
 .pageHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }

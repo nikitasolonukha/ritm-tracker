@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { muscleGroupIndex, normalizeMuscleGroup, xrayOfWorkout, xrayWeek, XRAY_PHRASES } from "../src/lib/xray.ts";
+import { muscleGroupIndex, normalizeMuscleGroup, xrayAllTime, xrayOfWorkout, xrayWeek, XRAY_PHRASES } from "../src/lib/xray.ts";
 import type { Exercise, ExerciseSet, Workout } from "../src/lib/tracker.ts";
 
 let seq = 0;
@@ -112,4 +112,15 @@ test("bodyweight work shows reps instead of a 0 kg volume", () => {
   assert.equal(chest.exercises[0].reps, 22);
   assert.equal(XRAY_PHRASES.amount(chest.volumeKg, chest.reps), "повторов: 22");
   assert.equal(XRAY_PHRASES.amount(1200, 30), XRAY_PHRASES.volume(1200));
+});
+
+test("all-time x-ray adds up every workout, not only the last week", () => {
+  const set = (id: string) => ({ id, weightKg: 50, reps: 8, completed: true, weightMode: "total" as const });
+  const workout = (id: string, date: string) => ({ id, date, title: "T", exercises: [{ id: `${id}-e`, name: "Присед", muscleGroup: "квадрицепсы", category: "working" as const, sets: [set(`${id}-1`), set(`${id}-2`)] }] });
+  const rows = xrayAllTime([workout("a", "2026-10-01"), workout("b", "2026-11-30")]);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].sets, 4);
+  assert.equal(rows[0].volumeKg, 1600);
+  assert.deepEqual(xrayAllTime([]), []);
+  assert.equal(XRAY_PHRASES.allTime, "нагрузка за всё время");
 });

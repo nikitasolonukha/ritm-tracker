@@ -34,7 +34,8 @@ function Body({ side, rows, selected, onSelect, titleId }: { side: BodySide; row
   </svg>;
 }
 
-export function XRay({ rows, compact, title = XRAY_PHRASES.title }: { rows: XrayGroup[]; compact?: boolean; title?: string }) {
+/** `period` — подпись под строкой вместо «N дн. с прошлой нагрузки», когда строки посчитаны не за неделю. */
+export function XRay({ rows, compact, title = XRAY_PHRASES.title, period }: { rows: XrayGroup[]; compact?: boolean; title?: string; period?: string }) {
   const [side, setSide] = useState<BodySide>("front");
   const [selected, setSelected] = useState<MuscleGroup | undefined>();
   const titleId = useId();
@@ -68,7 +69,7 @@ export function XRay({ rows, compact, title = XRAY_PHRASES.title }: { rows: Xray
         <button type="button" className="xrayRow" aria-expanded={!compact ? selected === row.group : undefined} disabled={compact} onClick={() => select(row.group)}>
           <span className="xrayName">{row.label}{compact && sideHint(row.group) ? <small className="xraySide">{"\u00a0· "}{sideHint(row.group)}</small> : null}</span>
           <span className="xrayMeta">{row.sets > 0 ? `${XRAY_PHRASES.sets(row.sets)} · ${XRAY_PHRASES.amount(row.volumeKg, row.reps)}` : "за неделю нет"}</span>
-          {row.daysSince != null ? <span className="xrayStat days"><span className="xrayStatLabel">{XRAY_PHRASES.days(row.daysSince)}</span><span className="xrayTrack"><i style={{ width: `${Math.max(6, 100 - Math.min(100, row.daysSince * 100 / 14))}%` }} /></span></span> : null}
+          {row.daysSince != null ? <span className="xrayStat days"><span className="xrayStatLabel">{period ?? XRAY_PHRASES.days(row.daysSince)}</span><span className="xrayTrack"><i style={{ width: `${Math.max(6, 100 - Math.min(100, row.daysSince * 100 / 14))}%` }} /></span></span> : null}
           {!compact && row.percentOfAverage != null ? <span className={`xrayStat load${row.spike ? " spike" : ""}`}><span className="xrayStatLabel">{XRAY_PHRASES.load(row.percentOfAverage)}</span><span className="xrayTrack"><i style={{ width: `${Math.min(100, row.percentOfAverage / 2)}%` }} /></span></span> : null}
         </button>
       </li>)}

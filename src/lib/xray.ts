@@ -151,6 +151,13 @@ export function xrayWeek(workouts: Workout[], today: string, index: Map<string, 
   return rows.sort((a, b) => (a.group === "other" ? 1 : 0) - (b.group === "other" ? 1 : 0) || b.volumeKg - a.volumeKg || b.sets - a.sets || MUSCLE_GROUPS.indexOf(a.group) - MUSCLE_GROUPS.indexOf(b.group));
 }
 
+/** Группы за всю историю (страница упражнения): все тренировки считаются как одна неделя. */
+export function xrayAllTime(workouts: Workout[], index: Map<string, string> = new Map()): XrayGroup[] {
+  const last = workouts.reduce((max, workout) => (workout.date > max ? workout.date : max), "");
+  if (!last) return [];
+  return xrayWeek(workouts.map((workout) => ({ ...workout, date: last })), last, index).filter((row) => row.sets > 0);
+}
+
 /** Группы одной тренировки (для итога и мини-«Рентгена»). */
 export function xrayOfWorkout(workout: Workout, index: Map<string, string> = new Map()): XrayGroup[] {
   return xrayWeek([workout], workout.date, index).filter((row) => row.sets > 0);
@@ -160,6 +167,7 @@ export function xrayOfWorkout(workout: Workout, index: Map<string, string> = new
 export const XRAY_PHRASES = {
   title: "РЕНТГЕН *НЕДЕЛИ*",
   spike: "РЕЗКИЙ РОСТ *ОБЪЁМА*",
+  allTime: "нагрузка за всё время",
   days: (n: number) => n === 0 ? "нагрузка сегодня" : n === 1 ? "1 день с прошлой нагрузки" : `${n} дн. с прошлой нагрузки`,
   load: (percent: number) => `нагрузка недели — ${percent}% к среднему`,
   volume: (kg: number) => `объём ${kg.toLocaleString("ru-RU")} кг`,

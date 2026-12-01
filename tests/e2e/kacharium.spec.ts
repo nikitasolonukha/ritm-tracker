@@ -687,3 +687,17 @@ test.describe("telegram retry label", () => {
     await expect(page.getByRole("button", { name: "Повторить" })).toBeVisible();
   });
 });
+
+test.describe("exercise x-ray period", () => {
+  test("the exercise page x-ray counts all history and says so", async ({ page }) => {
+    await seed(page, { demoNames: true, history: true });
+    await page.goto("/exercises");
+    await page.getByRole("link", { name: /Приседания со штангой/ }).first().click();
+    const xray = page.locator(".xray");
+    await expect(xray).toBeVisible();
+    await expect(xray).toContainText("нагрузка за всё время");
+    await expect(xray).not.toContainText(/нагрузка сегодня|с прошлой нагрузки/);
+    // История: одна прошлая тренировка 3×8 по 2,5 кг — 60 кг, хоть она и старше недели.
+    await expect(xray.locator(".xrayMeta").first()).toContainText("подходов: 3");
+  });
+});

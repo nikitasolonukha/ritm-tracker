@@ -513,3 +513,7 @@ h1.caption, h2.caption { text-wrap: balance; }
 @media (max-width: 360px) { .restActions { grid-template-columns: 1fr 1fr auto; } }
 .globalRest .stopwatch { flex: 0 0 auto; }
 @media (prefers-reduced-motion: reduce) { .wkReady, .wkRecordFlash { animation: none; } }
+
+/* Шапка упражнения: демо или поза Палыча */
+.exerciseHeroDemo { display: grid; place-items: center; margin: 0 0 var(--s-4); }
+.exerciseHeroDemo:empty { display: none; }

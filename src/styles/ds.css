@@ -597,8 +597,13 @@ h1.caption, h2.caption { text-wrap: balance; }
 .paywallPlans li { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--s-2); padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-2); }
 .paywallPlans span { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
 .paywallPlans small { grid-column: 1 / -1; color: var(--muted); font-size: var(--fs-xs); }
-.paywallActive { display: flex; align-items: center; justify-content: center; gap: var(--s-2); margin: 0; }
-.paywallSoon { margin: 0; text-align: center; }
+/* Карточка Pro: весь текст с одного левого края, по центру только Качарий. */
+.paywall { justify-items: stretch; text-align: left; }
+.paywall > .mascot { justify-self: center; }
+.paywall > .caption { justify-self: start; }
+.paywallActive { display: flex; align-items: center; gap: var(--s-2); margin: 0; }
+.paywallLead { font-weight: 700; }
+.paywallSoon { margin: 0; }
 .onboardingMore { display: inline-flex; align-items: center; min-height: 48px; padding: 0 var(--s-3); color: var(--accent); font-weight: 600; text-decoration: none; }
 .onboardingMoreRow { margin: 0; text-align: center; }
 .paywallSoon b { color: var(--accent); }

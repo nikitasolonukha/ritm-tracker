@@ -41,7 +41,7 @@ export function PaywallPanel({ reason, onDone }: { reason?: string; onDone?: () 
     <Caption as="h2" size="lg" text="Тренируйся *строго*" />
     {reason ? <p className="muted">{reason}</p> : null}
     {billing && active ? <p className="paywallActive" role="status"><Check size={18} />{entitlement.plan === "trial" ? "Пробный Pro" : "Pro"} активен{entitlement.until ? ` до ${new Date(entitlement.until).toLocaleDateString("ru-RU")}` : ""}.</p> : null}
-    {!billing ? <p className="paywallActive" role="status"><Check size={18} />Сейчас всё открыто бесплатно.</p> : null}
+    {!billing ? <p className="paywallActive paywallLead" role="status">Сейчас всё открыто бесплатно:</p> : null}
     <ul className="paywallPerks">{PERKS.map((perk) => <li key={perk}><Check size={18} />{perk}</li>)}</ul>
     {billing ? <>
       <ul className="paywallPlans" aria-label="Планы, цены к подтверждению">

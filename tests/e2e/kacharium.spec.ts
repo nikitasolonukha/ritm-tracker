@@ -529,3 +529,40 @@ test.describe("onboarding time and Telegram", () => {
     expect(saved).toBe("21:30");
   });
 });
+
+for (const width of [360, 390]) {
+  test.describe(`profile editor ${width}`, () => {
+    test.use({ viewport: { width, height: 844 }, isMobile: true, hasTouch: true });
+    test(`Pro card has room above the tabs; exercise fields are not cut; muscle group saves while typing at ${width}px`, async ({ page }, info) => {
+      test.skip(info.project.name !== "chromium", "вьюпорты задаются здесь");
+      await seed(page, {});
+      await page.goto("/settings");
+      const gap = await page.evaluate(() => document.querySelector(".settingsTabs")!.getBoundingClientRect().top - document.querySelector(".settingsProLink")!.getBoundingClientRect().bottom);
+      expect(gap, "отступ между карточкой Pro и табами").toBeGreaterThanOrEqual(12);
+      await page.getByRole("tab", { name: "Программа", exact: true }).click();
+      await page.locator(".exerciseDisclosure:visible summary").first().click();
+      const editor = page.locator(".exerciseDisclosure[open] .settingExercise").first();
+      // Текст поля (значение или подсказка) и выбранный вариант селекта помещаются по ширине.
+      const cut = await editor.evaluate((root) => {
+        const canvas = document.createElement("canvas").getContext("2d")!;
+        const out: string[] = [];
+        for (const field of Array.from(root.querySelectorAll<HTMLInputElement | HTMLSelectElement>(".twoCols input, .twoCols select"))) {
+          const style = getComputedStyle(field);
+          canvas.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+          const text = field instanceof HTMLSelectElement ? field.selectedOptions[0]?.text ?? "" : field.value || field.placeholder;
+          const room = field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+          if (canvas.measureText(text).width > room + 1) out.push(`${text} (${Math.round(canvas.measureText(text).width)} > ${Math.round(room)})`);
+        }
+        return out;
+      });
+      expect(cut, "обрезанные поля").toEqual([]);
+      const group = editor.getByLabel("Группа мышц");
+      await group.fill("верх груди");
+      // Без ухода из поля: сразу перезагрузка.
+      await page.reload();
+      await page.getByRole("tab", { name: "Программа", exact: true }).click();
+      await page.locator(".exerciseDisclosure:visible summary").first().click();
+      await expect(page.locator(".exerciseDisclosure[open] .settingExercise").first().getByLabel("Группа мышц")).toHaveValue("верх груди");
+    });
+  });
+}

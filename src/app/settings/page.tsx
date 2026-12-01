@@ -213,7 +213,7 @@ export default function SettingsPage() {
       </div>
       <span className="accountVersion">v{process.env.NEXT_PUBLIC_APP_VERSION}</span>
     </section>
-    <a className="card card-pad linkRow" href="/pro"><span><strong>Ритм Pro</strong><small>Промокод из чата kacharium, пробные 7 дней, программы канала</small></span></a>
+    <a className="card card-pad linkRow settingsProLink" href="/pro"><span><strong>Ритм Pro</strong><small>Промокод из чата kacharium, пробные 7 дней, программы канала</small></span></a>
     {legacyState && <section className="panel migrationNotice"><p className="eyebrow">На этом телефоне</p><h2>Есть записи до входа в аккаунт</h2><p>Это привычки, тренировки и отметки, которые остались в памяти телефона. Их можно скопировать сюда: то, что уже есть в аккаунте, не сотрётся. Незавершённая тренировка из старой копии текущую не заменит.</p><div className="settingsActions"><button className="primary" onClick={importLegacy}>Перенести в этот аккаунт</button><button className="secondary" type="button" onClick={dismissLegacy}>Не переносить</button></div></section>}
     <div className="settingsTabs" role="tablist" aria-label="Раздел настроек">{([["habits", "Привычки"], ["program", "Программа"], ["telegram", "Telegram"], ["data", "Данные"]] as const).map(([id, label]) => <button key={id} role="tab" aria-selected={section === id} onClick={() => setSection(id)}>{label}</button>)}</div>
     {section === "telegram" && <><TelegramSettings /><ReminderSettings /></>}
@@ -248,8 +248,8 @@ export default function SettingsPage() {
         return <details className="exerciseDisclosure editorCard" key={exercise.id}><summary><span>{exercise.name}</span><small>{logicalSetCount} {setsWord(logicalSetCount)} · {formatRest(exercise.restSec ?? 180)} отдыха</small></summary><div className="settingExercise">
           <ExercisePhoto name={exercise.name} size={72} />
           <label>Название<SettingsInput list="exercise-names" value={exercise.name} onCommit={(value) => editExercise(exercise.id, "name", value)} /></label>
-          <div className="twoCols"><label>Группа мышц<SettingsInput value={exercise.muscleGroup} placeholder="Например, грудь" onCommit={(value) => editExercise(exercise.id, "muscleGroup", value)} /></label>
-          <label>Оборудование<SettingsInput value={exercise.equipment} placeholder="Например, тренажёр" onCommit={(value) => editExercise(exercise.id, "equipment", value)} /></label></div>
+          <div className="twoCols"><label>Группа мышц<SettingsInput live value={exercise.muscleGroup} placeholder="грудь" onCommit={(value) => editExercise(exercise.id, "muscleGroup", value)} /></label>
+          <label>Оборудование<SettingsInput live value={exercise.equipment} placeholder="тренажёр" onCommit={(value) => editExercise(exercise.id, "equipment", value)} /></label></div>
           <label>Положение оборудования<SettingsInput value={exercise.equipmentPosition} placeholder="Необязательно" onCommit={(value) => editExercise(exercise.id, "equipmentPosition", value)} /></label>
           <div className="twoCols"><label>Режим<AppSelect value={mixed ? "mixed" : [...modes][0] ?? ""} onChange={(value) => setExerciseMode(exercise.id, value)}><option value="">Уточнить</option><option value="total">Общий вес</option><option value="per-hand">На сторону</option>{mixed && <option value="mixed" disabled>Разный</option>}</AppSelect></label>
           <label>Отдых<AppSelect value={exercise.restSec ?? 180} onChange={(value) => editExercise(exercise.id, "restSec", value)}>{restOptionsSec.map((sec) => <option key={sec} value={sec}>{formatRest(sec)}</option>)}</AppSelect></label></div>

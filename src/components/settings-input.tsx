@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { commitDraftValue } from "@/lib/tracker";
 
-export function SettingsInput({ value, onCommit, numeric, placeholder, min = 0, max, list }: {
+/** `live` — текстовое поле сохраняется на каждый ввод, а не только при уходе из поля. */
+export function SettingsInput({ value, onCommit, numeric, placeholder, min = 0, max, list, live }: {
   value: string | number | null | undefined;
   onCommit: (value: string) => void;
   numeric?: "weight" | "reps";
@@ -11,6 +12,7 @@ export function SettingsInput({ value, onCommit, numeric, placeholder, min = 0, 
   min?: number;
   max?: number;
   list?: string;
+  live?: boolean;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState(false);
@@ -23,7 +25,7 @@ export function SettingsInput({ value, onCommit, numeric, placeholder, min = 0, 
     setError(false);
   }
   return <><input value={draft ?? value ?? ""} placeholder={placeholder} list={list} inputMode={numeric === "weight" ? "decimal" : numeric === "reps" ? "numeric" : "text"} aria-invalid={error || undefined}
-    onChange={(event) => { setDraft(event.target.value); setError(false); }} onBlur={commit}
+    onChange={(event) => { setError(false); if (live && !numeric) { onCommit(event.target.value); setDraft(null); } else setDraft(event.target.value); }} onBlur={commit}
     onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} />
     {error && <small className="fieldError" role="alert">{numeric === "weight" ? "Введите вес, например 12,5" : "Введите целое число повторений"}</small>}</>;
 }

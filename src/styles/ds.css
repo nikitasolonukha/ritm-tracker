@@ -171,6 +171,10 @@
 .linkRow > span { display: grid; flex: 1; gap: 2px; min-width: 0; }
 .linkRow small { color: var(--muted); font-size: var(--fs-sm); }
 .linkRow > svg:last-child { color: var(--muted); }
+/* Профиль: карточка Pro отделена от табов. */
+.settingsProLink { margin-bottom: var(--s-4); }
+/* Редактор упражнения: пары полей переносятся в столбик, когда им тесно, — подписи и «Общий вес» не обрезаются. */
+.settingExercise .twoCols { grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); }
 .accentIcon { color: var(--accent); }
 
 /* Программа */

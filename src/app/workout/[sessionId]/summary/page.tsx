@@ -10,7 +10,7 @@ import { StatTile } from "@/components/ui";
 import { XRay } from "@/components/xray";
 import { workoutResults } from "@/lib/exercises";
 import { muscleGroupIndex, xrayOfWorkout } from "@/lib/xray";
-import { buildShareCardModel, renderShareCard, shareFileName, shareOrDownload } from "@/lib/share-card";
+import { buildShareCardModel, renderShareCard, renderStoryCard, shareFileName, shareOrDownload, storyFileName } from "@/lib/share-card";
 import { calculateWorkoutTotals, formatLocalDate, russianWord } from "@/lib/tracker";
 import type { SessionTrackerState } from "@/lib/workout-session";
 
@@ -54,6 +54,16 @@ export default function WorkoutSummaryPage({ params }: { params: Promise<{ sessi
       setShareState("failed");
     }
   };
+  const shareStory = async () => {
+    setShareState("working");
+    try {
+      const blob = await renderStoryCard(buildShareCardModel(sessionState, workout, session), { watermark: true });
+      const outcome = await shareOrDownload(blob, storyFileName("workout", workout.date), workout.title);
+      setShareState(outcome === "cancelled" ? "idle" : outcome);
+    } catch {
+      setShareState("failed");
+    }
+  };
   const records = results.filter((item) => item.record).length;
   const worked = xrayOfWorkout(workout, muscleGroupIndex([...(sessionState.workoutTemplates ?? []), ...sessionState.workouts].flatMap((item) => item.exercises)));
   const finishedOk = session.status === "completed" || session.status === "partial";
@@ -79,6 +89,7 @@ export default function WorkoutSummaryPage({ params }: { params: Promise<{ sessi
     </li>)}</ul>
     <div className="summaryActions">
       <LinkButton href="/today" variant="primary" size="lg" block>Готово</LinkButton>
+      <Button icon={Share2} block disabled={shareState === "working"} onClick={() => void shareStory()}>В сторис</Button>
       <Button icon={Share2} block disabled={shareState === "working"} onClick={() => void share()}>{shareState === "working" ? "Готовлю картинку…" : "Поделиться картинкой"}</Button>
       {shareState === "downloaded" && <p className="muted" role="status">Картинка сохранена в загрузки.</p>}
       {shareState === "failed" && <p className="wkError" role="alert">Не получилось собрать картинку. Попробуйте ещё раз.</p>}

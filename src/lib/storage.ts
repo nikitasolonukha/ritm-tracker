@@ -18,6 +18,8 @@ export type TrackerState = {
   activeWorkoutId?: string;
   /** Недельная сводка в Telegram по воскресеньям. Включена, пока не выключена явно. */
   weeklyDigest?: boolean;
+  /** Замороженные дни серии (YYYY-MM-DD, Europe/Moscow): не обрывают серию. Не больше одного в ISO-неделю. */
+  streakFreezes?: string[];
   workoutCommands?: WorkoutCommand[];
   activeTimer: RestTimer | null;
   observations: Array<{

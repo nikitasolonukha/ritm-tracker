@@ -26,5 +26,6 @@ export function isTrackerPayload(value: unknown): boolean {
   if (!uniqueItems(value.outbox,100000,(c) => text(c.type,80) && text(c.status,20) && (c.version === undefined || (typeof c.version === "number" && Number.isInteger(c.version) && c.version>=1 && c.version<=2147483647)))) return false;
   if (!Array.isArray(value.observations) || value.observations.length>10000) return false;
   if (value.photos !== undefined && !uniqueItems(value.photos,1000,(p) => text(p.date,10) && text(p.name,500) && typeof p.dataUrl === "string" && p.dataUrl.length < 8_000_000)) return false;
+  if (value.streakFreezes !== undefined && (!Array.isArray(value.streakFreezes) || value.streakFreezes.length > 1000 || new Set(value.streakFreezes).size !== value.streakFreezes.length || value.streakFreezes.some((d) => typeof d !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(d)))) return false;
   return true;
 }

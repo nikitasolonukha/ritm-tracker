@@ -4,13 +4,15 @@ import Link from "next/link";
 import { ArrowRight, Check, Clock, Dumbbell, Flame, Moon, Play, SkipForward, Sun, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { AppNav } from "@/components/app-nav";
-import { Button, Card, Ring } from "@/components/ds";
+import { Button, Caption, Card, Ring, Sheet } from "@/components/ds";
+import { Coach } from "@/components/mascot";
 import { useTrackerState } from "@/components/tracker-state";
 import { EmptyState, Notice, PageHeader } from "@/components/ui";
 import { useStartWorkout } from "@/components/use-start-workout";
 import { changeHabit, habitsForDate, snoozeHabit } from "@/lib/habits";
+import { buildMilestoneStoryModel, renderMilestoneStory, shareOrDownload, storyFileName } from "@/lib/share-card";
 import { enableSleepTracking, formatSleep, markSleepEvent, sleepSummary, type SleepSummary } from "@/lib/sleep";
-import { habitStreaks } from "@/lib/streaks";
+import { dayInfo, habitStreaks, milestoneReached, nextMilestone as nextStreakMilestone } from "@/lib/streaks";
 import { weekOverview } from "@/lib/week-overview";
 import type { TrackerState } from "@/lib/storage";
 import { calculateWorkoutTotals, formatLocalDate, getLocalDate, russianWord, visibleCopy, type HabitCompletion } from "@/lib/tracker";
@@ -74,6 +76,25 @@ function HabitRow({ habit, state, date, today, update }: { habit: Habit; state: 
   </div>;
 }
 
+/** Неделя пн–вс кружками: закрытый день — жёлтая галочка, сегодня — жёлтая обводка, заморожен — серо-синий. */
+function StreakWeek({ state, today }: { state: TrackerState; today: string }) {
+  const monday = noonUtc(today);
+  monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
+  const frozen = new Set(state.streakFreezes ?? []);
+  const days = Array.from({ length: 7 }, (_, index) => { const date = new Date(monday); date.setUTCDate(date.getUTCDate() + index); return date.toISOString().slice(0, 10); });
+  return <ol className="streakWeek" aria-label="Неделя: закрытые дни">
+    {days.map((date) => {
+      const info = dayInfo(state, date, new Set());
+      const status = info.closed ? "closed" : frozen.has(date) ? "frozen" : date > today ? "future" : info.planned === 0 ? "free" : date === today ? "open" : "missed";
+      const label = { closed: "закрыт", frozen: "заморожен", future: "впереди", free: "без плана", open: "ещё открыт", missed: "не закрыт" }[status];
+      return <li key={date} className={`streakDay ${status}${date === today ? " today" : ""}`} aria-label={`${format(date, { weekday: "long" })}: ${label}`}>
+        <span aria-hidden="true">{status === "closed" ? <Check size={16} /> : null}</span>
+        <small aria-hidden="true">{format(date, { weekday: "short" })}</small>
+      </li>;
+    })}
+  </ol>;
+}
+
 function SleepCard({ summary, today, update }: { summary: SleepSummary; today: string; update: Update }) {
   if (!summary.configured) {
     return <Card pad className="sleepCard">
@@ -102,7 +123,9 @@ function SleepCard({ summary, today, update }: { summary: SleepSummary; today: s
 }
 
 export default function TodayPage() {
-  const { state, update, storageError } = useTrackerState();
+  const { state, update, storageError, userId } = useTrackerState();
+  const [milestone, setMilestone] = useState<number | null>(null);
+  const [storyState, setStoryState] = useState<"idle" | "working" | "failed">("idle");
   const { start, dialog } = useStartWorkout();
   const [today, setToday] = useState(() => getLocalDate());
   // null — «сегодня»: страница следует за текущей датой, а не остаётся на вчерашнем дне после полуночи.
@@ -116,6 +139,18 @@ export default function TodayPage() {
     window.addEventListener("focus", refresh);
     return () => { window.clearInterval(id); document.removeEventListener("visibilitychange", refresh); window.removeEventListener("focus", refresh); };
   }, []);
+  // Веха серии: лист с Качарием один раз на веху (ключ в localStorage на аккаунт).
+  const currentStreak = state ? habitStreaks(state, today).current : 0;
+  useEffect(() => {
+    const reached = milestoneReached(currentStreak);
+    if (!reached) return;
+    const key = `ritm:milestone-seen:${userId ?? "local"}:${reached}`;
+    try {
+      if (window.localStorage.getItem(key)) return;
+      window.localStorage.setItem(key, new Date().toISOString());
+    } catch { return; }
+    setMilestone(reached);
+  }, [currentStreak, userId]);
   if (!state) return <main className="shell"><p>Загружаю день…</p></main>;
   const sessionState = state as SessionTrackerState;
   const active = sessionState.workoutSessions?.find((item) => item.status === "active");
@@ -144,12 +179,20 @@ export default function TodayPage() {
   const completedDays = [...new Set(state.completions.map((c) => c.localDate))].filter((date) => { const planned = habitsForDate(state.habits, date); return planned.length > 0 && planned.every((h) => isDone(h.id, date)); }).length;
   const streaks = habitStreaks(state, today);
   const overview = weekOverview(sessionState, today);
-  const nextMilestone = [14, 28, 60, 90].find((d) => d > streaks.current) ?? Math.ceil((streaks.current + 1) / 30) * 30;
+  const nextMilestone = nextStreakMilestone(streaks.current);
+  const shareMilestone = async (days: number) => {
+    setStoryState("working");
+    try {
+      const blob = await renderMilestoneStory(buildMilestoneStoryModel(days, streaks.longest, today), { watermark: true });
+      await shareOrDownload(blob, storyFileName("streak", today), `Серия ${days} ${russianWord(days, "день", "дня", "дней")}`);
+      setStoryState("idle");
+    } catch { setStoryState("failed"); }
+  };
   const planTitle = selectedDate !== today ? "План на этот день" : resolved === habits.length ? "План дня закрыт" : "План дня";
   const showWorkout = selectedDate === today && (active || workoutHabits.length > 0);
   const setsPlanned = template ? template.exercises.reduce((sum, exercise) => sum + logicalSets(exercise).length, 0) : 0;
   return <main className="shell appPage todayPage">
-    <PageHeader eyebrow={format(selectedDate, { day: "numeric", month: "long" })} title={selectedDate === today ? "Сегодня" : "Выбранный день"} />
+    <PageHeader eyebrow={format(selectedDate, { day: "numeric", month: "long" })} title={<Caption size="lg">{selectedDate === today ? "Сегодня" : "Выбранный день"}</Caption>} />
     {storageError && <Notice tone="warning">{storageError}</Notice>}
     <WeekStrip dates={dates} today={today} selected={selectedDate} active={activeDates} onSelect={setSelectedDate} />
     {selectedDate !== today && <Button size="sm" onClick={() => setSelectedDate(today)}>Вернуться к сегодня</Button>}
@@ -168,10 +211,18 @@ export default function TodayPage() {
           </>
           : <Link className="btn btn-primary btn-lg btn-block" href="/workouts">Выбрать программу<ArrowRight size={22} /></Link>}
     </Card>}
-    <section className="ringsRow" aria-label="Прогресс">
+    {selectedDate === today && <Link href="/calendar" className="card card-pad streakCard" aria-label={`Серия: ${streaks.current} ${russianWord(streaks.current, "день", "дня", "дней")} подряд. Открыть календарь`}>
+      <Coach pose="flex" size={120} />
+      <div className="streakText">
+        <p className="streakCount display"><Flame size={28} className="accentIcon" aria-hidden="true" /><b>{streaks.current}</b> {russianWord(streaks.current, "день", "дня", "дней")}</p>
+        <Caption size="sm" text={streaks.current > 0 ? `Серия *${streaks.current}*. Не сливайся` : "Серия начнётся с *закрытого дня*"} />
+        <small>Лучшая: {streaks.longest} · Цель: {nextMilestone} · Закрытых дней: {completedDays}</small>
+      </div>
+      <StreakWeek state={state} today={today} />
+    </Link>}
+    <section className="ringsRow two" aria-label="Прогресс">
       <Card pad className="ringCard"><Ring size={88} stroke={8} value={completed} max={Math.max(1, habits.length)} ok={habits.length > 0 && completed === habits.length} label={`${completed}/${habits.length}`} sub="привычки" /></Card>
       <Card pad className="ringCard"><Ring size={88} stroke={8} value={finished} max={goal} ok={finished >= goal} label={`${finished}/${goal}`} sub="неделя" /></Card>
-      <Link href="/calendar" className="card card-pad ringCard"><Ring size={88} stroke={8} value={streaks.current} max={nextMilestone} label={streaks.current} sub="дн. подряд" /></Link>
     </section>
     {selectedDate === today && overview.hasData && <Link href="/progress" className="card card-pad weekCard" aria-label="Итоги недели, открыть прогресс">
       <div className="sectionHeading"><h2>Эта неделя</h2><ArrowRight size={18} className="muted" /></div>
@@ -182,7 +233,9 @@ export default function TodayPage() {
       </dl>
     </Link>}
     {!habits.length
-      ? <EmptyState title={selectedDate === today ? "Ваш ритм дня" : "В этот день привычек нет"} action={selectedDate === today ? <Link className="btn btn-primary" href="/settings">Добавить привычки</Link> : undefined} />
+      ? selectedDate === today
+        ? <EmptyState coach="point" title="Ваш ритм *дня*" action={<Link className="btn btn-primary" href="/settings">Добавить привычки</Link>}>Добавь первую привычку, и здесь появится план дня.</EmptyState>
+        : <EmptyState title="В этот день привычек нет" />
       : <section className="actionSection">
         <div className="sectionHeading"><h2>{planTitle}</h2><span className="muted">{completed} из {habits.length} выполнено</span></div>
         <div className="habitList">{habits.map((habit) => <HabitRow key={habit.id} habit={habit} state={state} date={selectedDate} today={today} update={update} />)}</div>
@@ -190,8 +243,17 @@ export default function TodayPage() {
     {selectedDate !== today && workoutHabits.length > 0 && <Link className="card card-pad linkRow" href="/workouts"><span><strong>Тренировки</strong><small>Открыть программы</small></span><ArrowRight size={18} /></Link>}
     {selectedDate === today && <SleepCard summary={sleep} today={today} update={update} />}
     {checkInDue && <Link className="card card-pad linkRow" href="/progress"><span><strong>Как самочувствие?</strong><small>Короткая отметка за сегодня</small></span><ArrowRight size={18} /></Link>}
-    {(streaks.current > 0 || completedDays > 0) && <Link className="card card-pad linkRow" href="/calendar"><Flame size={20} className="accentIcon" /><span><strong>{streaks.current > 0 ? `Серия: ${streaks.current} ${russianWord(streaks.current, "день", "дня", "дней")} подряд` : "Серия начнётся с закрытого дня"}</strong><small>Лучшая серия: {streaks.longest}. Закрытых дней: {completedDays}. Цель: {nextMilestone}.</small></span><ArrowRight size={18} /></Link>}
     <AppNav active="today" />
+    <Sheet open={milestone != null} onClose={() => setMilestone(null)} label="Веха серии">
+      <div className="milestoneSheet">
+        <Coach pose="record" size={160} />
+        <Caption as="h2" size="lg" text={`Серия *${milestone ?? 0} ${russianWord(milestone ?? 0, "день", "дня", "дней")}*`} />
+        <p className="muted">Закрытых дней подряд. Лучшая серия: {Math.max(streaks.longest, milestone ?? 0)}.</p>
+        {storyState === "failed" && <p className="wkError" role="alert">Не получилось собрать картинку. Попробуйте ещё раз.</p>}
+        <Button variant="primary" size="lg" block disabled={storyState === "working"} onClick={() => milestone && void shareMilestone(milestone)}>{storyState === "working" ? "Готовлю картинку…" : "В сторис"}</Button>
+        <Button variant="ghost" block onClick={() => setMilestone(null)}>Закрыть</Button>
+      </div>
+    </Sheet>
     {dialog}
   </main>;
 }

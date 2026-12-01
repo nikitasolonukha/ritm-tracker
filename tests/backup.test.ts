@@ -219,3 +219,15 @@ test("data written by the newer app (pairs, extra sets, custom rest, backfilled 
   const merged = mergeBackup(fixture(), restored, "account-b");
   assert.ok(merged.workouts.some((w) => w.exercises.some((e) => e.id === "row")));
 });
+
+test("streak freezes survive a backup round trip, merge as a union and old backups without them still load", () => {
+  const current = { ...fixture(), streakFreezes: ["2026-09-22"] };
+  const incoming = { ...fixture(), streakFreezes: ["2026-09-22", "2026-09-29"] };
+  const merged = mergeBackup(current, parsed(incoming), "account-a");
+  assert.deepEqual(merged.streakFreezes, ["2026-09-22", "2026-09-29"]);
+  const legacy = mergeBackup(fixture(), parsed(fixture()), "account-a");
+  assert.equal(legacy.streakFreezes, undefined, "an old backup without the field adds nothing");
+  const document = createBackupDocument(current, "account-a");
+  assert.deepEqual(parseBackup(JSON.stringify(document)).state.streakFreezes, ["2026-09-22"]);
+  assert.throws(() => parseBackup(JSON.stringify({ ...fixture(), streakFreezes: ["вчера"] })));
+});

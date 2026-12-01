@@ -484,3 +484,32 @@ h1.caption, h2.caption { text-wrap: balance; }
   .ring-glow svg { filter: none; }
   .stopwatch-run .stopwatchHand, .mascot-coach, .coachPop { animation: none; }
 }
+
+/* Плеер kacharium: сцена зала, кольцо-таймер, подписи-плашки */
+.wk.hasScene { background: transparent; }
+.wkTab.done { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent); }
+.wkTab[aria-current="true"] { box-shadow: 0 0 16px var(--work-glow); }
+.workoutProgress .caption { color: var(--text); }
+.wkHero { position: relative; display: grid; justify-items: center; gap: var(--s-2); padding: var(--s-2) 0 var(--s-1); text-align: center; }
+.wkRingWrap { position: relative; display: grid; place-items: center; }
+.wkRingWrap .ringLabel { color: var(--text); }
+.wkSkipCountdown { position: absolute; inset: 0; border: 0; border-radius: 50%; background: transparent; }
+.wkStopwatch { position: absolute; top: 6%; right: -2%; }
+.wkReady { animation: readyIn 1000ms ease-out infinite; }
+@keyframes readyIn { from { transform: scale(1.12); } to { transform: none; } }
+.wkTitle { display: inline-flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: 0 10px; max-width: 100%; }
+.wkTitle h1 { margin: 0; font: inherit; letter-spacing: inherit; overflow-wrap: anywhere; }
+.wkPlanLine { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.wkPlanLine span { color: var(--accent); font-weight: 650; }
+.wkRecordFlash { position: absolute; z-index: 6; top: 12%; left: 50%; display: grid; justify-items: center; gap: var(--s-1); transform: translateX(-50%); pointer-events: none; animation: recordFlash 1500ms ease-out both; }
+@keyframes recordFlash { 0% { opacity: 0; transform: translateX(-50%) scale(0.9); } 15%, 80% { opacity: 1; transform: translateX(-50%) scale(1); } 100% { opacity: 0; } }
+.wkDone svg { color: var(--accent); }
+.setCheck { width: 24px; height: 24px; background: var(--accent); }
+.setTable tr.current { background: var(--accent-soft); }
+.restState { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rest) 55%, transparent), 0 -8px 24px rgba(0, 0, 0, 0.35); }
+.restState .restLabel { color: var(--rest); }
+.restBar span { background: var(--rest); }
+.restSkip { width: 44px; padding: 0; }
+@media (max-width: 360px) { .restActions { grid-template-columns: 1fr 1fr auto; } }
+.globalRest .stopwatch { flex: 0 0 auto; }
+@media (prefers-reduced-motion: reduce) { .wkReady, .wkRecordFlash { animation: none; } }

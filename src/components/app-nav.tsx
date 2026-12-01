@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Clock, Dumbbell, Home, LineChart, SkipForward, UserRound } from "lucide-react";
+import { ArrowRight, Dumbbell, Home, LineChart, SkipForward, UserRound } from "lucide-react";
+import { Stopwatch } from "@/components/ds";
 import { useEffect, useState } from "react";
 import { createRestTimerCommand, restoreRestTimer, russianWord } from "@/lib/tracker";
 import type { SessionTrackerState } from "@/lib/workout-session";
@@ -32,7 +33,7 @@ export function AppNav({ active }: { active: string }) {
   ] as const;
   return <>
     {activeSession && !restRunning && active !== "today" && <Link className="sessionBar" href={`/workout/${activeSession.id}`}><Dumbbell size={18} /><span>Тренировка · {elapsedText}</span><b>Продолжить<ArrowRight size={16} /></b></Link>}
-    {rest && !rest.expired && activeSession && <div className="globalRest"><Link href={`/workout/${activeSession.id}`}><Clock size={18} />Отдых · {Math.floor(rest.remainingSec/60)}:{String(rest.remainingSec%60).padStart(2,"0")}</Link><button className="secondary" onClick={() => timerAction("reschedule")}>+30 с</button><button className="iconButton" onClick={() => timerAction("cancel")} aria-label="Пропустить текущий отдых" title="Пропустить отдых"><SkipForward size={18} /></button></div>}
+    {rest && !rest.expired && activeSession && <div className="globalRest"><Link href={`/workout/${activeSession.id}`}><Stopwatch size={20} animate />Отдых · {Math.floor(rest.remainingSec/60)}:{String(rest.remainingSec%60).padStart(2,"0")}</Link><button className="secondary" onClick={() => timerAction("reschedule")}>+30 с</button><button className="iconButton" onClick={() => timerAction("cancel")} aria-label="Пропустить текущий отдых" title="Пропустить отдых"><SkipForward size={18} /></button></div>}
     {syncConflict && <section className="syncConflict" role="alert"><strong>Данные изменены на другом устройстве</strong><p>Обе версии будут сохранены в резервную копию. Выберите, какую сделать основной.</p><div><button className="secondary" onClick={() => resolveSyncConflict("local")}>Оставить эту копию</button><button className="primary" onClick={() => resolveSyncConflict("remote")}>Взять серверную</button></div></section>}
     {!syncConflict && failed > 0 && <p className="outboxStatus" role="status">Не отправлено: {failed}. Данные сохранены локально, повтор будет выполнен автоматически.</p>}
     {!syncConflict && failed === 0 && queued > 0 && <p className="outboxStatus" role="status">{queued} {russianWord(queued, "действие", "действия", "действий")} {russianWord(queued, "ждёт", "ждут", "ждут")} отправки. Запись останется на этом устройстве, пока сервер её не подтвердит.</p>}

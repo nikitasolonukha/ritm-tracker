@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Bell, BellOff, Check, ChevronRight, Clock, Flame, History, MoreHorizontal, NotebookPen, Pencil, Play, Plus, SkipForward, Square, Trophy, XCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Button, Chip, IconButton, Segmented, Sheet, Stepper } from "@/components/ds";
+import { Button, Caption, Chip, GymScene, IconButton, Ring, Segmented, Sheet, Stepper, Stopwatch } from "@/components/ds";
 import { useTrackerState } from "@/components/tracker-state";
 import { ExercisePhoto } from "@/components/exercise-photo";
+import { Coach, ExerciseDemo, Figure } from "@/components/mascot";
 import { useRestAlert } from "@/components/use-rest-alert";
 import { AddExerciseSheet } from "@/components/add-exercise-sheet";
 import { useWakeLock } from "@/components/use-wake-lock";
@@ -129,6 +130,9 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteText, setNoteText] = useState("");
   const [recordNote, setRecordNote] = useState<{ id: number; text: string } | null>(null);
+  const [recordFlash, setRecordFlash] = useState<number | null>(null);
+  const [countdown, setCountdown] = useState<number | null>(null);
+  const countdownChecked = useRef(false);
   const initKey = useRef<string | undefined>(undefined);
   const tabsRef = useRef<HTMLDivElement>(null);
 
@@ -172,6 +176,32 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
     const id = window.setTimeout(() => setRecordNote(null), 6000);
     return () => window.clearTimeout(id);
   }, [recordNote]);
+
+  // Живой рекорд: Качарий на 1,5 с, затем остаётся компактная плашка.
+  useEffect(() => {
+    if (recordFlash == null) return;
+    const id = window.setTimeout(() => setRecordFlash(null), 1500);
+    return () => window.clearTimeout(id);
+  }, [recordFlash]);
+
+  // «Приготовься» 3-2-1: только визуально, ничего не пишет в состояние. Один раз за новую сессию, не при возврате.
+  const freshSession = Boolean(session && session.status === "active" && workout && !workout.exercises.some((item) => item.sets.some((set) => set.completed) || item.warmups?.some((warm) => warm.completed)));
+  useEffect(() => {
+    if (countdownChecked.current || !session || !freshSession) return;
+    countdownChecked.current = true;
+    const key = `ritm:countdown-shown:${session.id}`;
+    try {
+      if (window.sessionStorage.getItem(key)) return;
+      window.sessionStorage.setItem(key, "1");
+    } catch { /* без sessionStorage просто показываем */ }
+    if (Date.now() - Date.parse(session.startedAt) > 120_000) return;
+    setCountdown(3);
+  }, [session, freshSession]);
+  useEffect(() => {
+    if (countdown == null) return;
+    const id = window.setTimeout(() => setCountdown(countdown > 1 ? countdown - 1 : null), 1000);
+    return () => window.clearTimeout(id);
+  }, [countdown]);
 
   useEffect(() => {
     const active = tabsRef.current?.querySelector<HTMLElement>("[aria-current='true']");
@@ -269,16 +299,17 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
     const liveRecord = current.parts.map((part) => { const entry = entries.find((item) => item.setId === part.set.id); return entry ? detectLiveRecord(sessionState, exercise, { ...part.set, reps: entry.reps, completed: true }) : null; }).find(Boolean) ?? null;
     const saved = update((previousState) => recordLogicalSet(previousState as SessionTrackerState, session.id, exercise.id, entries));
     if (!saved) { setError("Не удалось сохранить подход. Черновик оставлен, повторите действие."); return; }
+    if (liveRecord) setRecordFlash(Date.now());
     if (liveRecord) setRecordNote({ id: Date.now(), text: liveRecord.kind === "weight" ? `Рекорд веса: ${String(liveRecord.value).replace(".", ",")} кг (было ${String(liveRecord.previous).replace(".", ",")})` : `Рекорд по расчётному максимуму: ${String(liveRecord.value).replace(".", ",")} кг (было ${String(liveRecord.previous).replace(".", ",")})` });
     for (const entry of entries) { try { window.localStorage.removeItem(`${draftPrefix}${entry.setId}`); } catch { /* ignore */ } }
     setTouched(false);
   };
 
-  const changeRest = (action: "reschedule" | "cancel") => update((previousState) => {
+  const changeRest = (action: "reschedule" | "cancel", deltaSec = 30) => update((previousState) => {
     const next = previousState as SessionTrackerState;
     const timer = next.activeTimer;
     if (!timer) return previousState;
-    const mutation = createRestTimerCommand(timer, action, new Date().toISOString(), `Ритм: отдых завершён после ${exercise.name}. Откройте тренировку для следующего шага.`);
+    const mutation = createRestTimerCommand(timer, action, new Date().toISOString(), `Ритм: отдых завершён после ${exercise.name}. Откройте тренировку для следующего шага.`, deltaSec);
     if (!mutation) return previousState;
     const outbox = next.outbox.map((item) => item.entityId === timer.sourceId && ["timer.rescheduled", "timer.cancelled"].includes(item.type) && item.status === "pending" ? { ...item, status: "cancelled" as const } : item);
     return { ...next, activeTimer: mutation.timer, outbox: [...outbox, mutation.command] };
@@ -304,7 +335,15 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
   const recordLabel = warmup ? `Записать разминку ${reps[warmup.id] || "—"}` : current ? `Записать ${current.parts.filter((part) => !part.set.completed).map((part) => reps[part.set.id] || "—").join(" + ")}` : "";
   const syncText = syncStatus === "idle" ? "" : syncStatus === "syncing" || syncStatus === "dirty" ? "На устройстве · отправляем на сервер" : "На устройстве · нет подтверждения сервера";
 
-  return <main className="wk">
+  const restSec = rest?.remainingSec ?? 0;
+  const ringMode = restRunning ? (restSec <= 3 ? "overload" : "rest") : "work";
+  const doneCount = groups.filter((group) => group.completed).length;
+  const planSet = (current ?? groups[0])?.parts[0]?.set;
+  const ringLabel = countdown ?? formatTime(restRunning ? restSec : elapsed);
+  const ringAria = countdown != null ? `Приготовься: ${countdown}` : restRunning ? `Отдых, осталось ${formatTime(restSec)}` : `Тренировка идёт ${formatTime(elapsed)}, подходов записано ${doneCount} из ${groups.length}`;
+
+  return <main className="wk hasScene">
+    <GymScene />
     <header className="wkTop">
       <IconButton label="Свернуть" icon={ArrowLeft} onClick={collapse} />
       <div className="wkClock"><span className="workoutTimer"><Clock size={18} />{formatTime(elapsed)}</span><small className="wkVolume">Объём {calculateWorkoutTotals(workout).volumeKg.toLocaleString("ru-RU")} кг</small></div>
@@ -319,17 +358,29 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
         return <button type="button" key={item.id} className={`wkTab${done ? " done" : ""}`} aria-current={index === session.activeExerciseIndex ? "true" : undefined} aria-label={`Упражнение ${index + 1}: ${item.name}${done ? ", выполнено" : ""}`} onClick={() => update((previousState) => goToExercise(previousState as SessionTrackerState, session.id, index))}>{done ? <Check size={18} /> : index + 1}</button>;
       })}
     </div>
-    <div className="workoutProgress"><span>Упражнение {session.activeExerciseIndex + 1} из {workout.exercises.length}</span><span>{exerciseDone ? "Готово" : warmup ? `Разминка ${(exercise.warmups?.findIndex((item) => item.id === warmup.id) ?? 0) + 1} из ${exercise.warmups?.length ?? 1}` : `Подход ${Math.max(1, currentIndex + 1)} из ${groups.length}`}</span></div>
+    <div className="workoutProgress"><Caption size="sm">Упражнение <b>{session.activeExerciseIndex + 1}</b> из {workout.exercises.length}</Caption><span>{exerciseDone ? "Готово" : warmup ? `Разминка ${(exercise.warmups?.findIndex((item) => item.id === warmup.id) ?? 0) + 1} из ${exercise.warmups?.length ?? 1}` : `Подход ${Math.max(1, currentIndex + 1)} из ${groups.length}`}</span></div>
+    <section className="wkHero" aria-label="Текущее упражнение">
+      {countdown != null ? <Caption size="lg" className="wkReady">Приготовься</Caption> : null}
+      <div className="wkRingWrap">
+        <Ring fluid size={300} stroke={12} glow mode={ringMode} value={restRunning ? restSec : doneCount} max={restRunning ? (sessionState.activeTimer?.durationSec || 1) : Math.max(1, groups.length)} ariaLabel={ringAria} label={ringLabel}>
+          {countdown != null ? null : restRunning ? <Figure pose="rest" size={104} /> : <ExerciseDemo name={exercise.name} size={104} fallback={<ExercisePhoto name={exercise.name} size={72} />} />}
+        </Ring>
+        {countdown != null ? <button type="button" className="wkSkipCountdown" onClick={() => setCountdown(null)} aria-label="Пропустить отсчёт" /> : null}
+        {restRunning ? <Stopwatch size={40} animate className="wkStopwatch" /> : null}
+      </div>
+      <div className="caption caption-lg wkTitle"><h1>{exercise.name}</h1>{planSet?.reps != null ? <b>×{planSet.reps}</b> : null}</div>
+      {planSet?.weightKg != null ? <p className="wkPlanLine">План: {kgShort(planSet.weightKg)} кг</p> : null}
+      {nextExercise ? <p className="wkPlanLine">Далее: <span>{nextExercise.name} ×{nextReps}</span></p> : null}
+      {recordFlash != null ? <div className="wkRecordFlash" aria-hidden="true"><Coach pose="record" size={120} /><Caption text="НОВЫЙ *РЕКОРД*" /></div> : null}
+    </section>
     <section className="wkCard">
       <div className="wkHead">
         <div>
-        <h1>{exercise.name}</h1>
         <button type="button" className={`wkSettingsBtn${visibleCopy(exercise.settings) ? "" : " empty"}`} onClick={() => { setSettingsText(visibleCopy(exercise.settings) ?? ""); setSettingsOpen(true); }}><Pencil size={14} />{visibleCopy(exercise.settings) ? <span>{visibleCopy(exercise.settings)}</span> : <span>Настройки тренажёра</span>}</button>
         <button type="button" className={`wkSettingsBtn${exercise.note ? "" : " empty"}`} onClick={() => { setNoteText(exercise.note ?? ""); setNoteOpen(true); }}><NotebookPen size={14} /><span>{exercise.note ? exercise.note : "Заметка"}</span></button>
         {previousNote ? <p className="wkLast">Заметка в прошлый раз ({formatLocalDate(previousNote.date)}): <b>{previousNote.text}</b></p> : null}
         {previous ? <p className="wkLast">В прошлый раз ({formatLocalDate(previous.date)}): <b>{formatSets(previous.sets)}</b></p> : null}
         </div>
-        <ExercisePhoto name={exercise.name} size={72} />
       </div>
       <div className="wkRibbon setSegments" aria-label="Подходы">{groups.map((group) => <span className={group.completed ? "done" : group.key === current?.key ? "current" : ""} key={group.key}>{group.number}</span>)}</div>
       {exerciseDone
@@ -405,8 +456,9 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
         <strong>{formatTime(rest.remainingSec)}</strong>
         <small>Записано: {restSet?.weightKg != null ? `${restSet.weightKg} кг × ` : ""}{restSet?.reps ?? "—"}</small>
         <div className="restActions">
+          <Button size="sm" aria-label="−10 секунд" onClick={() => changeRest("reschedule", -10)}>−10 с</Button>
           <Button size="sm" aria-label="+30 секунд" onClick={() => changeRest("reschedule")}>+30 с</Button>
-          <Button size="sm" aria-label="Пропустить отдых" onClick={() => changeRest("cancel")}>Пропустить</Button>
+          <Button size="sm" variant="danger" icon={XCircle} className="restSkip" aria-label="Пропустить отдых" title="Пропустить отдых" onClick={() => changeRest("cancel")} />
         </div>
         <div className="restBar"><span style={{ width: `${Math.max(0, Math.min(100, (rest.remainingSec / (sessionState.activeTimer?.durationSec || 1)) * 100))}%` }} /></div>
       </div>}

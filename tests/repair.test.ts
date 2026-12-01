@@ -128,6 +128,23 @@ test("compound shoulder pairs start one rest per pair", () => {
   assert.equal(second.activeTimer?.sourceId, "shoulders:shoulders:b1");
 });
 
+test("rest reschedule accepts a step: −10 shortens, never before now, same command type", () => {
+  const timer = { sourceId: "session-1:bench:set-1", startedAt: "2026-09-10T08:00:00.000Z", endsAt: "2026-09-10T08:01:30.000Z", durationSec: 90, version: 4, status: "running" as const };
+  const shorter = createRestTimerCommand(timer, "reschedule", "2026-09-10T08:00:30.000Z", "rest", -10);
+  assert.equal(shorter?.timer?.endsAt, "2026-09-10T08:01:20.000Z");
+  assert.equal(shorter?.timer?.durationSec, 80);
+  assert.equal(shorter?.command.type, "timer.rescheduled");
+  assert.equal(shorter?.command.payload.dueAt, "2026-09-10T08:01:20.000Z");
+  assert.equal(shorter?.command.id, "timer-reschedule-session-1:bench:set-1-5");
+  const clamped = createRestTimerCommand(timer, "reschedule", "2026-09-10T08:01:25.000Z", "rest", -10);
+  assert.equal(clamped?.timer?.endsAt, "2026-09-10T08:01:25.000Z", "never moves the end into the past");
+  assert.equal(clamped?.timer?.durationSec, 85);
+  assert.ok(Date.parse(clamped!.command.payload.expiresAt!) > Date.parse(clamped!.command.payload.dueAt!));
+  const plus = createRestTimerCommand(timer, "reschedule", "2026-09-10T08:00:30.000Z", "rest", 10);
+  assert.equal(plus?.timer?.endsAt, "2026-09-10T08:01:40.000Z");
+  assert.equal(plus?.timer?.durationSec, 100);
+});
+
 test("impossible Russian dates are rejected", () => {
   assert.equal(parseWorkoutNotes("31 февраля 2026\nЖим\n45x8").id, "");
 });

@@ -90,15 +90,19 @@ export function createRestTimerCommand(
   action: "reschedule" | "cancel",
   nowIso: string,
   message: string,
+  /** Сдвиг конца отдыха для `reschedule`, в секундах: +30 по умолчанию, −10 укорачивает (но не раньше «сейчас»). */
+  deltaSec = 30,
 ) {
   if (!timer.sourceId) return null;
   const version = (timer.version ?? 0) + 1;
-  const dueAt = action === "reschedule"
-    ? new Date(new Date(timer.endsAt ?? nowIso).getTime() + 30000).toISOString()
-    : nowIso;
-  const expiresAt = new Date(new Date(dueAt).getTime() + 120000).toISOString();
+  const nowMs = new Date(nowIso).getTime();
+  const baseMs = new Date(timer.endsAt ?? nowIso).getTime();
+  const dueMs = action === "reschedule" ? Math.max(baseMs + deltaSec * 1000, nowMs) : nowMs;
+  const dueAt = new Date(dueMs).toISOString();
+  const expiresAt = new Date(dueMs + 120000).toISOString();
+  const shiftSec = Math.round((dueMs - baseMs) / 1000);
   return {
-    timer: action === "cancel" ? null : { ...timer, endsAt: dueAt, durationSec: timer.durationSec + 30, version, status: "running" as const },
+    timer: action === "cancel" ? null : { ...timer, endsAt: dueAt, durationSec: Math.max(1, timer.durationSec + shiftSec), version, status: "running" as const },
     command: {
       id: `timer-${action}-${timer.sourceId}-${version}`,
       entityId: timer.sourceId,

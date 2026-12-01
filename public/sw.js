@@ -203,7 +203,7 @@ self.addEventListener("fetch", (event) => {
     } catch {
       if (isNavigation) return offlineFallback(event.request);
       const cached = await caches.match(event.request, { cacheName: PUBLIC_CACHE });
-      return cached ?? Response.error();
+      return cached ?? offlineResponse();
     }
   })());
 });

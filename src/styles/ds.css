@@ -520,6 +520,12 @@ h1.caption, h2.caption { text-wrap: balance; }
 .restState .restLabel { color: var(--rest); }
 .restBar span { background: var(--rest); }
 .restSkip { width: 48px; padding: 0; }
+/* 404: по центру экрана, кнопка в ширину текста. */
+.notFound { display: grid; place-content: center; justify-items: center; gap: var(--s-3); min-height: 100dvh; max-width: 440px; margin-inline: auto; text-align: center; }
+.notFound .notFoundCode { margin: 0; color: var(--accent); font-family: var(--font-display); font-size: 56px; font-weight: 700; line-height: 1; }
+.notFound .muted { margin: 0; }
+.notFound .btn { margin-top: var(--s-2); }
+
 /* Тост: над нижней навигацией и safe-area, по центру. */
 .toast { position: fixed; z-index: 60; bottom: calc(96px + env(safe-area-inset-bottom)); left: 50%; display: flex; align-items: center; gap: var(--s-2); max-width: calc(100vw - 32px); margin: 0; padding: var(--s-3) var(--s-4); border-radius: var(--r-pill); background: var(--surface-3, var(--surface-2)); box-shadow: inset 0 0 0 1px var(--accent-line), 0 12px 32px rgba(0, 0, 0, 0.6); color: var(--text); font-weight: 600; white-space: nowrap; transform: translateX(-50%); animation: toastIn 180ms ease-out both; }
 .toast svg { color: var(--accent); flex: none; }

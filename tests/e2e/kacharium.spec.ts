@@ -807,3 +807,71 @@ test.describe("not found, favicon, manifest", () => {
     }
   });
 });
+
+test.describe("adaptive layout", () => {
+  const edges = (page: Page, selector: string) => page.locator(selector).first().evaluate((node) => {
+    const rect = node.getBoundingClientRect();
+    const style = getComputedStyle(node);
+    return { left: rect.left + parseFloat(style.paddingLeft), right: rect.right - parseFloat(style.paddingRight), outerLeft: rect.left, outerRight: rect.right };
+  });
+  async function enter(page: Page) {
+    await page.goto("/onboarding");
+    await page.getByRole("button", { name: "Пропустить" }).click();
+    await expect(page).toHaveURL(/\/today$/);
+  }
+
+  for (const width of [768, 900, 1023]) {
+    test(`tablet ${width}px: content and navigation are at most 640 px and centred`, async ({ page }, info) => {
+      test.skip(info.project.name !== "chromium", "вьюпорты задаются здесь");
+      await page.setViewportSize({ width, height: 1024 });
+      await enter(page);
+      for (const route of ["/today", "/workouts", "/progress", "/settings"]) {
+        await page.goto(route);
+        const shell = await edges(page, "main.shell");
+        expect(shell.outerRight - shell.outerLeft, `${route}: ширина`).toBeLessThanOrEqual(640);
+        expect(Math.abs((shell.outerLeft + shell.outerRight) / 2 - width / 2), `${route}: центр`).toBeLessThanOrEqual(2);
+        const nav = await edges(page, ".bottomNav");
+        expect(nav.outerRight - nav.outerLeft, `${route}: навигация`).toBeLessThanOrEqual(640);
+        expect(Math.abs((nav.outerLeft + nav.outerRight) / 2 - width / 2), `${route}: навигация по центру`).toBeLessThanOrEqual(2);
+      }
+    });
+  }
+
+  for (const width of [1024, 1280, 1920]) {
+    test(`desktop ${width}px: sidebar and content form one block centred in the window`, async ({ page }, info) => {
+      test.skip(info.project.name !== "chromium", "вьюпорты задаются здесь");
+      await page.setViewportSize({ width, height: 1000 });
+      await enter(page);
+      for (const route of ["/today", "/progress", "/settings"]) {
+        await page.goto(route);
+        const nav = await edges(page, ".bottomNav");
+        const shell = await edges(page, "main.shell");
+        expect(nav.outerRight, `${route}: сайдбар не наезжает на контент`).toBeLessThanOrEqual(shell.outerLeft);
+        expect(shell.right - shell.left, `${route}: ширина контента`).toBeLessThanOrEqual(840);
+        // Связка «сайдбар + контент» по центру окна (допуск — поле справа 24 px).
+        const middle = (nav.outerLeft + shell.outerRight) / 2;
+        expect(Math.abs(middle - width / 2), `${route}: связка по центру`).toBeLessThanOrEqual(24);
+        if (width >= 1600) expect(nav.outerLeft, `${route}: слева нет прижатия`).toBeGreaterThan(300);
+      }
+    });
+  }
+
+  for (const width of [390, 768, 1280]) {
+    test(`onboarding ${width}px: the main button is 52 px on every step, centred, full content width on 768+`, async ({ page }, info) => {
+      test.skip(info.project.name !== "chromium", "вьюпорты задаются здесь");
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/onboarding");
+      for (let step = 1; step <= 5; step += 1) {
+        const main = page.getByRole("button", { name: step < 5 ? "Дальше" : "Готово" });
+        const box = (await main.boundingBox())!;
+        expect(Math.round(box.height), `шаг ${step}: высота`).toBe(52);
+        expect(Math.abs(box.x + box.width / 2 - width / 2), `шаг ${step}: по центру`).toBeLessThanOrEqual(2);
+        if (width >= 768) {
+          const content = await edges(page, "main.onboarding");
+          expect(Math.abs(box.width - (content.right - content.left)), `шаг ${step}: в ширину контента`).toBeLessThanOrEqual(1);
+        }
+        if (step < 5) await main.click();
+      }
+    });
+  }
+});

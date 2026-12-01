@@ -258,7 +258,7 @@
 .bottomNav .navIcon { width: 58px; height: 30px; border-radius: var(--r-pill); transition: background-color 160ms, color 160ms; }
 .bottomNav a.active .navIcon { background: var(--accent-soft); color: var(--accent); }
 .bottomNav a.active { color: var(--text); }
-@media (min-width: 900px) { .bottomNav .navIcon { width: 36px; height: 36px; border-radius: 12px; } .bottomNav a.active .navIcon { background: var(--accent-soft); } }
+@media (min-width: 1024px) { .bottomNav .navIcon { width: 36px; height: 36px; border-radius: 12px; } .bottomNav a.active .navIcon { background: var(--accent-soft); } }
 
 /* История отметок */
 .obsList { display: grid; gap: var(--s-2); margin-bottom: var(--s-3); }
@@ -329,7 +329,7 @@
 .sessionBar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sessionBar b { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-sm); }
 .appPage:has(.sessionBar) { padding-bottom: calc(var(--nav-space) + 64px); }
-@media (min-width: 900px) { .sessionBar { left: calc(50% + 130px); right: auto; width: min(640px, calc(100% - 320px)); bottom: 24px; transform: translateX(-50%); } .appPage:has(.sessionBar) { padding-bottom: 120px; } }
+@media (min-width: 1024px) { .sessionBar { left: calc(50% + 120px); right: auto; width: min(640px, calc(100% - 320px)); bottom: 24px; transform: translateX(-50%); } .appPage:has(.sessionBar) { padding-bottom: 120px; } }
 
 /* Подтверждение всегда поверх листов (лист правки подхода открыт, пока спрашиваем про удаление) */
 .dialogBackdrop { z-index: 80; }
@@ -626,6 +626,10 @@ h1.caption, h2.caption { text-wrap: balance; }
 .joinActions, .onboardingActions { display: grid; gap: var(--s-2); width: 100%; max-width: 420px; }
 .joinNote { max-width: 420px; font-size: var(--fs-sm); }
 .onboarding { display: grid; gap: var(--s-4); }
+/* Кнопки онбординга: одна высота на всех шагах (ряд грида их не растягивает), по центру; на 768+ — в ширину контента. */
+.onboardingActions { justify-self: center; align-content: start; align-self: start; }
+.onboardingActions > .btn-lg { height: 52px; min-height: 52px; }
+@media (min-width: 768px) { .onboardingActions { max-width: none; } }
 /* Заголовок шага на всю ширину карточки, как на первом шаге: одна ширина и высота по тексту. */
 .onboardingCard { align-content: start; }
 .onboardingCard > .caption { justify-self: stretch; align-self: start; }

@@ -596,3 +596,11 @@ test.describe("x-ray shapes", () => {
     await xray.screenshot({ path: `${SHOTS}/${vpName(page)}/62-progress-xray-rounded.png` });
   });
 });
+
+test.describe("pro copy", () => {
+  test("the channel is written as «ТГК kacharium» on /pro", async ({ page }) => {
+    await page.goto("/pro");
+    await expect(page.locator(".paywallPerks")).toContainText("Все программы из ТГК kacharium");
+    await expect(page.locator(".paywall")).not.toContainText("тгк");
+  });
+});

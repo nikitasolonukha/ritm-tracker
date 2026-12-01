@@ -8,7 +8,7 @@ import { Coach } from "@/components/mascot";
 import { useEntitlement } from "@/components/use-entitlement";
 import { parsePromoCode, PLANS_OFFER, REDEEM_MESSAGES } from "@/lib/entitlements";
 
-const PERKS = ["Все программы из тгк kacharium", "Рентген и аналитика", "Заморозка серии и сторис без вотермарки"];
+const PERKS = ["Все программы из ТГК kacharium", "Рентген и аналитика", "Заморозка серии и сторис без вотермарки"];
 
 /**
  * Пейволл: Качарий, три пункта Pro, планы (цены к подтверждению), промокод и пробные 7 дней.

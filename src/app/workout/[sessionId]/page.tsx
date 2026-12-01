@@ -135,6 +135,23 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
   const countdownChecked = useRef(false);
   const initKey = useRef<string | undefined>(undefined);
   const tabsRef = useRef<HTMLDivElement>(null);
+  // Отдых показывается в большом кольце; когда кольцо ушло из окна (видно < 30%), снизу выезжает плашка.
+  const [ringNode, setRingNode] = useState<HTMLDivElement | null>(null);
+  const [ringVisible, setRingVisible] = useState(true);
+  const [dockNode, setDockNode] = useState<HTMLDivElement | null>(null);
+  const [dockHeight, setDockHeight] = useState(0);
+  useEffect(() => {
+    if (!ringNode || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => setRingVisible(Boolean(entry) && entry.intersectionRatio >= 0.3), { threshold: [0, 0.3, 1] });
+    observer.observe(ringNode);
+    return () => observer.disconnect();
+  }, [ringNode]);
+  useEffect(() => {
+    if (!dockNode || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setDockHeight(dockNode.offsetHeight));
+    observer.observe(dockNode);
+    return () => observer.disconnect();
+  }, [dockNode]);
 
   useEffect(() => { void params.then(({ sessionId }) => setRouteSessionId(sessionId)); }, [params]);
   useEffect(() => { const id = window.setInterval(() => setNow(new Date().toISOString()), 1000); return () => window.clearInterval(id); }, []);
@@ -336,6 +353,13 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
   const syncText = syncStatus === "idle" ? "" : syncStatus === "syncing" || syncStatus === "dirty" ? "На устройстве · отправляем на сервер" : "На устройстве · нет подтверждения сервера";
 
   const restSec = rest?.remainingSec ?? 0;
+  const docked = restRunning && !ringVisible;
+  // Один комплект обработчиков для кнопок под кольцом и в плашке; доступен тот, что сейчас на экране.
+  const restButtons = <>
+    <Button size="sm" aria-label="−10 секунд" onClick={() => changeRest("reschedule", -10)}>−10 с</Button>
+    <Button size="sm" aria-label="+30 секунд" onClick={() => changeRest("reschedule")}>+30 с</Button>
+    <Button size="sm" variant="danger" icon={XCircle} className="restSkip" aria-label="Пропустить отдых" title="Пропустить отдых" onClick={() => changeRest("cancel")} />
+  </>;
   const ringMode = restRunning ? (restSec <= 3 ? "overload" : "rest") : "work";
   const doneCount = groups.filter((group) => group.completed).length;
   const planSet = (current ?? groups[0])?.parts[0]?.set;
@@ -361,13 +385,14 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
     <div className="workoutProgress"><Caption size="sm">Упражнение <b>{session.activeExerciseIndex + 1}</b> из {workout.exercises.length}</Caption><span>{exerciseDone ? "Готово" : warmup ? `Разминка ${(exercise.warmups?.findIndex((item) => item.id === warmup.id) ?? 0) + 1} из ${exercise.warmups?.length ?? 1}` : `Подход ${Math.max(1, currentIndex + 1)} из ${groups.length}`}</span></div>
     <section className="wkHero" aria-label="Текущее упражнение">
       {countdown != null ? <Caption size="lg" className="wkReady">Приготовься</Caption> : null}
-      <div className="wkRingWrap">
+      <div className="wkRingWrap" ref={setRingNode}>
         <Ring fluid size={300} stroke={12} glow mode={ringMode} value={restRunning ? restSec : doneCount} max={restRunning ? (sessionState.activeTimer?.durationSec || 1) : Math.max(1, groups.length)} ariaLabel={ringAria} label={ringLabel}>
           {countdown != null ? null : restRunning ? <Figure pose="rest" size={104} /> : <ExerciseDemo name={exercise.name} size={104} priority fallback={<ExercisePhoto name={exercise.name} size={72} />} />}
         </Ring>
         {countdown != null ? <button type="button" className="wkSkipCountdown" onClick={() => setCountdown(null)} aria-label="Пропустить отсчёт" /> : null}
         {restRunning ? <Stopwatch size={40} animate className="wkStopwatch" /> : null}
       </div>
+      {restRunning ? <div className="wkRestControls" inert={docked} aria-hidden={docked || undefined}>{restButtons}</div> : null}
       <div className="caption caption-lg wkTitle"><h1>{exercise.name}</h1>{planSet?.reps != null ? <b>×{planSet.reps}</b> : null}</div>
       {planSet?.weightKg != null ? <p className="wkPlanLine">План: {kgShort(planSet.weightKg)} кг</p> : null}
       {nextExercise ? <p className="wkPlanLine">Далее: <span>{nextExercise.name} ×{nextReps}</span></p> : null}
@@ -449,17 +474,14 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
     {!isLastExercise && nextExercise && <button type="button" className="wkNext" onClick={() => update((previousState) => goToExercise(previousState as SessionTrackerState, session.id, session.activeExerciseIndex + 1))}>
       <span><small>Дальше</small><strong>{nextExercise.name}</strong><em>{nextPlan}</em></span><ChevronRight size={20} />
     </button>}
+    {docked ? <div className="wkDockSpace" style={{ height: dockHeight }} aria-hidden="true" /> : null}
     <div className="wkBottom">
       {recordNote && <p className="wkRecord" role="status" key={recordNote.id}><Trophy size={18} />{recordNote.text}</p>}
-      {restRunning && rest && <div className="restState" role="timer" aria-label="Отдых">
+      {restRunning && rest && <div ref={setDockNode} className={`restState restDock${docked ? " shown" : ""}${restSec <= 3 ? " overload" : ""}`} role="timer" aria-label="Отдых" inert={!docked} aria-hidden={!docked || undefined}>
         <span className="restLabel">Отдых</span>
         <strong>{formatTime(rest.remainingSec)}</strong>
         <small>Записано: {restSet?.weightKg != null ? `${restSet.weightKg} кг × ` : ""}{restSet?.reps ?? "—"}</small>
-        <div className="restActions">
-          <Button size="sm" aria-label="−10 секунд" onClick={() => changeRest("reschedule", -10)}>−10 с</Button>
-          <Button size="sm" aria-label="+30 секунд" onClick={() => changeRest("reschedule")}>+30 с</Button>
-          <Button size="sm" variant="danger" icon={XCircle} className="restSkip" aria-label="Пропустить отдых" title="Пропустить отдых" onClick={() => changeRest("cancel")} />
-        </div>
+        <div className="restActions">{restButtons}</div>
         <div className="restBar"><span style={{ width: `${Math.max(0, Math.min(100, (rest.remainingSec / (sessionState.activeTimer?.durationSec || 1)) * 100))}%` }} /></div>
       </div>}
       {exerciseDone

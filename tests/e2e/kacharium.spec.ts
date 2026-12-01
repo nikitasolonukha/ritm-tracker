@@ -198,7 +198,8 @@ test.describe("workout player", () => {
     const skip = page.getByRole("button", { name: "Пропустить отсчёт" });
     if (await skip.isVisible().catch(() => false)) await skip.click();
     await recordSet(page);
-    await expect(page.locator(".restState")).toBeVisible();
+    // Отдых пошёл: вверху он в кольце, кнопки отдыха под кольцом.
+    await expect(page.locator(".wkRestControls")).toBeVisible();
     await page.getByRole("button", { name: "Пропустить отдых" }).click();
     expect(await page.evaluate(async () => (await caches.keys()).filter((key) => key.startsWith("ritm-public-")))).toEqual(["ritm-public-v6"]);
     await context.setOffline(false);
@@ -347,6 +348,70 @@ for (const vp of VIEWPORTS) {
         await shot(page, vp.name, `${70 + index}-${route.replace(/^\//, "").replace(/\//g, "-")}-default`);
       }
       fs.writeFileSync(`${SHOTS}/${vp.name}/brand-weights.json`, JSON.stringify(weights, null, 1));
+    });
+  });
+}
+
+/** Доля элемента внутри окна (0…1) — «виден ли таймер» глазами человека. */
+async function viewportRatio(page: Page, selector: string) {
+  return page.evaluate((sel) => {
+    const element = Array.from(document.querySelectorAll<HTMLElement>(sel)).find((node) => node.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+    if (!element) return 0;
+    const rect = element.getBoundingClientRect();
+    if (!rect.height) return 0;
+    const visible = Math.max(0, Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0));
+    return Math.round((visible / rect.height) * 100) / 100;
+  }, selector);
+}
+
+for (const vp of VIEWPORTS.filter((item) => item.name === "360" || item.name === "390")) {
+  test.describe(`rest dock ${vp.name}`, () => {
+    test.use({ viewport: { width: vp.width, height: vp.height }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
+    test(`one rest timer on screen at ${vp.name}px: ring on top, dock after scrolling down`, async ({ page }, info) => {
+      test.skip(info.project.name !== "chromium", "вьюпорты задаются здесь");
+      test.setTimeout(120_000);
+      const before = Boolean(process.env.QA_BEFORE);
+      await seed(page, { demoNames: true });
+      await startWorkout(page);
+      await page.getByRole("button", { name: "Пропустить отсчёт" }).click();
+      await recordSet(page);
+      await expect(page.locator(".wkRingWrap")).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: `${SHOTS}/${vp.name}/40-rest-top.png` });
+      if (!before) {
+        expect(await viewportRatio(page, ".wkRingWrap")).toBeGreaterThan(0.3);
+        expect(await viewportRatio(page, ".restState"), "внизу нет второй карточки отдыха").toBe(0);
+        // Кнопки отдыха — под кольцом, ровно один комплект доступен.
+        await expect(page.getByRole("button", { name: "Пропустить отдых" })).toHaveCount(1);
+        await expect(page.locator(".wkRestControls").getByRole("button", { name: "+30 секунд" })).toBeVisible();
+      }
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForTimeout(500);
+      // Плашка добавила место под себя: дочитываем до самого конца.
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `${SHOTS}/${vp.name}/41-rest-scrolled.png` });
+      if (!before) {
+        expect(await viewportRatio(page, ".wkRingWrap")).toBeLessThan(0.3);
+        expect(await viewportRatio(page, ".restState"), "плашка отдыха выехала").toBe(1);
+        await expect(page.getByRole("button", { name: "Пропустить отдых" })).toHaveCount(1);
+        // Плашка не закрывает контент: последний элемент над нижней панелью.
+        const gap = await page.evaluate(() => {
+          const bottom = document.querySelector(".wkBottom .restState")!.getBoundingClientRect().top;
+          const items = Array.from(document.querySelectorAll<HTMLElement>(".wk > section, .wk > .wkNext")).filter((el) => el.checkVisibility());
+          return Math.round(bottom - Math.max(...items.map((el) => el.getBoundingClientRect().bottom)));
+        });
+        expect(gap, "контент над плашкой").toBeGreaterThanOrEqual(0);
+        await page.locator(".restState").getByRole("button", { name: "+30 секунд" }).click();
+        await expect(page.locator(".restState")).toBeVisible();
+      }
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForTimeout(500);
+      if (!before) {
+        expect(await viewportRatio(page, ".restState"), "плашка уехала").toBe(0);
+        await expect(page.getByRole("button", { name: "Пропустить отдых" })).toHaveCount(1);
+      }
     });
   });
 }

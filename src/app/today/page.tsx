@@ -193,6 +193,8 @@ export default function TodayPage() {
   const yesterdayDate = noonUtc(today);
   yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
   const yesterday = yesterdayDate.toISOString().slice(0, 10);
+  // Заморозку предлагаем, только если она спасает серию: вчера не закрыт, а до него серия была.
+  const freezeSaves = canFreezeStreakDay(state, yesterday, today) && habitStreaks(freezeStreakDay(state, yesterday, today), today).current > streaks.current;
   const shareMilestone = async (days: number) => {
     setStoryState("working");
     try {
@@ -233,7 +235,7 @@ export default function TodayPage() {
       </div>
       <StreakWeek state={state} today={today} />
     </Link>}
-    {selectedDate === today && canFreezeStreakDay(state, yesterday, today) && <Button variant="ghost" className="streakFreeze" onClick={() => allowed(entitlement, billing, "streak_freeze") ? update((previous) => freezeStreakDay(previous, yesterday, today)) : setPaywall(true)}>Заморозить вчерашний день · 1 в неделю</Button>}
+    {selectedDate === today && freezeSaves && <Button variant="ghost" className="streakFreeze" onClick={() => allowed(entitlement, billing, "streak_freeze") ? update((previous) => freezeStreakDay(previous, yesterday, today)) : setPaywall(true)}>Заморозить вчерашний день · 1 в неделю</Button>}
     <section className="ringsRow two" aria-label="Прогресс">
       <Card pad className="ringCard"><Ring size={88} stroke={8} value={completed} max={Math.max(1, habits.length)} ok={habits.length > 0 && completed === habits.length} label={`${completed}/${habits.length}`} sub="привычки" /></Card>
       <Card pad className="ringCard"><Ring size={88} stroke={8} value={finished} max={goal} ok={finished >= goal} label={`${finished}/${goal}`} sub="неделя" /></Card>

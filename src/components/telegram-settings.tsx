@@ -12,14 +12,25 @@ export function TelegramSettings() {
   const [link, setLink] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const refresh = useCallback(async () => {
+    setStatus((current) => current === "connected" || current === "pending" ? current : "loading");
+    setFailed(false);
+    // Не ждём дольше 3 с: без ответа считаем «Не подключён» и предлагаем повторить.
+    const controller = new AbortController();
+    let timer = 0;
+    let timedOut = false;
+    const timeout = new Promise<never>((_, reject) => { timer = window.setTimeout(() => { timedOut = true; reject(new Error("timeout")); controller.abort(); }, 3000); });
     try {
-      const response = await fetch("/api/telegram/link", { cache: "no-store" });
+      const response = await Promise.race([fetch("/api/telegram/link", { cache: "no-store", signal: controller.signal }), timeout]);
       const body = await response.json();
       if (!response.ok || !(body.status in labels)) throw new Error();
       setStatus(body.status);
       if (body.status === "connected") { setLink(""); setMessage("Telegram подключён к этому аккаунту."); }
-    } catch { setStatus("unavailable"); }
+    } catch {
+      setFailed(true);
+      setStatus(timedOut ? "disconnected" : "unavailable");
+    } finally { window.clearTimeout(timer); }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
@@ -48,7 +59,7 @@ export function TelegramSettings() {
     <header className="sectionHeading"><h2 id="telegram-heading">Telegram</h2><span className="connectionStatus" role="status">{labels[status]}</span></header>
     {link ? <div className="telegramConnect"><a className="primary" href={link} target="_blank" rel="noreferrer"><ExternalLink size={19} /> Открыть бота</a><p className="muted">Нажмите «Старт» в Telegram. Подтверждение появится здесь автоматически.</p></div>
       : <button className={status === "connected" ? "secondary" : "primary"} disabled={busy} onClick={() => request("connect")}><Send size={18} />{busy ? "Подождите…" : status === "connected" ? "Переподключить Telegram" : "Подключить Telegram"}</button>}
-    <div className="settingsActions"><button className="secondary" disabled={busy} onClick={refresh}><RefreshCw size={17} /> Проверить подключение</button>
+    <div className="settingsActions"><button className="secondary" disabled={busy} onClick={refresh}><RefreshCw size={17} /> {failed ? "Повторить" : "Проверить подключение"}</button>
       {link && <button className="secondary" disabled={busy} onClick={() => request("connect")}>Создать новую ссылку</button>}
       {status === "connected" && <><button className="secondary" disabled={busy} onClick={() => request("test")}><Send size={17} /> Тестовое сообщение</button><button className="secondary dangerButton" disabled={busy} onClick={() => request("disconnect")}><Unplug size={17} /> Отключить</button></>}
     </div>

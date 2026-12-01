@@ -2,6 +2,7 @@
 
 import { Archive, RotateCcw, Trash2 } from "lucide-react";
 import { AppSelect } from "./app-select";
+import { TimeInput } from "./time-input";
 import { Button } from "./ds";
 import { SettingsInput } from "./settings-input";
 import { useTrackerState } from "./tracker-state";
@@ -45,7 +46,7 @@ export function HabitEditor({ habit }: { habit: Habit }) {
             <label>После<AppSelect value={habit.afterHabitId} onChange={(value) => edit({ afterHabitId: value })}>{anchors.map((h) => <option key={h.id} value={h.id}>{h.title}</option>)}</AppSelect></label>
             <label>Через, минут<SettingsInput numeric="reps" max={1440} value={habit.delayMinutes ?? 0} onCommit={(v) => edit({ delayMinutes: Number(v) })} /></label>
           </div>
-          : <label>Время (Москва)<input type="time" value={habit.time ?? ""} onChange={(event) => edit({ time: event.target.value })} /></label>}
+          : <label>Время (Москва)<TimeInput value={habit.time ?? ""} onChange={(time) => edit({ time })} /></label>}
         <label>Подпись расписания<SettingsInput value={habit.schedule === "настроить" ? "" : habit.schedule} onCommit={(schedule) => edit({ schedule })} placeholder="Необязательно" /></label>
       </section>
       <section className="editorGroup">

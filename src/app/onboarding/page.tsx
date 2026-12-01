@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Button, Caption, Chip } from "@/components/ds";
 import { Coach } from "@/components/mascot";
 import { TelegramSettings } from "@/components/telegram-settings";
+import { TimeInput } from "@/components/time-input";
 import { useTrackerState } from "@/components/tracker-state";
 import { addBrandProgram, BRAND_PROGRAMS, ONBOARDING_GOALS, type OnboardingGoal } from "@/lib/brand-programs";
 import { getLocalDate } from "@/lib/tracker";
@@ -55,7 +56,7 @@ export default function OnboardingPage() {
     {step === 2 && <section className="onboardingCard">
       <Caption as="h1" size="lg" text="Дни *тренировок*" />
       <div className="chipRow" role="group" aria-label="Дни недели">{WEEKDAYS.map((item) => <Chip key={item.day} pressed={days.includes(item.day)} onClick={() => setDays(toggle(days, item.day))}>{item.label}</Chip>)}</div>
-      <label className="fieldLabel">Время<input type="time" value={time} onChange={(event) => setTime(event.target.value || "19:00")} /></label>
+      <label className="fieldLabel">Время<TimeInput value={time} onChange={setTime} /></label>
       <p className="muted">Цель недели: {days.length} {days.length === 1 ? "тренировка" : days.length < 5 ? "тренировки" : "тренировок"}.</p>
     </section>}
     {step === 3 && <section className="onboardingCard">

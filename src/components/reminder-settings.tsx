@@ -4,6 +4,7 @@ import { Bell } from "lucide-react";
 import { AppSelect } from "./app-select";
 import { useTrackerState } from "./tracker-state";
 import { SettingsInput } from "./settings-input";
+import { TimeInput } from "./time-input";
 import { Notice } from "./ui";
 import { habitAnchors, reminderStatus } from "@/lib/habits";
 import type { Habit } from "@/lib/tracker";
@@ -73,7 +74,7 @@ export function ReminderSettings() {
                 <label><SettingsInput numeric="reps" min={0} max={59} value={minutes} onCommit={(value) => setDelay(hours * 60 + Number(value))} /><span>мин</span></label>
               </div>
               <p className="fieldHint muted">Напоминание придёт после того, как вы отметите «{anchorTitle}» на экране «Сегодня»{delay > 0 ? `, спустя ${delayLabel(delay)}` : ""}.</p>
-            </> : <label className="fieldLabel">Время (по Москве)<input className="reminderTime" type="time" aria-label={`Время напоминания: ${habit.title}`} value={habit.time ?? ""} onChange={(event) => edit(habit.id, { time: event.target.value })} /></label>}
+            </> : <label className="fieldLabel">Время (по Москве)<TimeInput className="reminderTime" aria-label={`Время напоминания: ${habit.title}`} value={habit.time ?? ""} onChange={(time) => edit(habit.id, { time })} /></label>}
           </div>}
         </li>;
       })}

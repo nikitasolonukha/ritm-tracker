@@ -502,3 +502,30 @@ test.describe("onboarding headings", () => {
     }
   });
 });
+
+test.describe("onboarding time and Telegram", () => {
+  test("time is a 24-hour HH:MM field; a silent Telegram check gives up after ~3 s with a retry", async ({ page }) => {
+    // Зависший сервис: ответ не приходит 8 с (дольше таймаута проверки).
+    await page.route("**/api/telegram/link", async (route) => { await new Promise((resolve) => setTimeout(resolve, 8000)); await route.abort().catch(() => undefined); });
+    await page.goto("/onboarding");
+    await page.getByRole("button", { name: "Дальше" }).click();
+    await page.getByRole("button", { name: "Дальше" }).click();
+    const time = page.getByLabel("Время");
+    await expect(time).toHaveAttribute("type", "text");
+    await time.fill("");
+    await time.pressSequentially("2130");
+    await expect(time).toHaveValue("21:30");
+    await page.getByRole("button", { name: "Дальше" }).click();
+    await page.getByRole("button", { name: "Дальше" }).click();
+    const started = Date.now();
+    // Chromium держит перехваченный запрос — видно «Не подключён» после 3 с; WebKit в Playwright роняет его раньше — «Нет связи с сервером». В обоих случаях проверка не висит и есть «Повторить».
+    const expected = test.info().project.name === "chromium" ? "Не подключён" : /Не подключён|Нет связи с сервером/;
+    await expect(page.getByRole("region", { name: "Telegram" }).getByRole("status")).toHaveText(expected, { timeout: 5000 });
+    expect(Date.now() - started).toBeLessThan(5000);
+    await expect(page.getByRole("button", { name: "Повторить" })).toBeVisible();
+    await page.getByRole("button", { name: "Готово" }).click();
+    await expect(page).toHaveURL(/\/today$/);
+    const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).habits.find((habit: { type: string; archived?: boolean }) => habit.type === "workout" && !habit.archived)?.time, STATE_KEY);
+    expect(saved).toBe("21:30");
+  });
+});

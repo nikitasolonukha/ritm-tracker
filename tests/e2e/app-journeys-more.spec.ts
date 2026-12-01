@@ -173,8 +173,12 @@ test("the rest panel stays compact and does not cover the set controls or the re
   await startFromToday(page);
   await page.locator(".repsControl input").first().fill("8");
   await page.getByRole("button", { name: /^Записать/ }).click();
-  const panel = page.locator(".restState");
+  // Наверху отдых только в кольце; нижняя плашка выезжает, когда кольцо ушло из окна.
+  await expect(page.locator(".wkRestControls")).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const panel = page.locator(".restState.shown");
   await expect(panel).toBeVisible();
+  await page.waitForTimeout(600);
   const box = await panel.boundingBox();
   const viewport = page.viewportSize();
   expect(box && viewport).toBeTruthy();
@@ -221,9 +225,11 @@ test("the rest ends with a vibration and two beeps once, and the signal can be s
   await startFromToday(page);
   await page.locator(".repsControl input").first().fill("8");
   await page.getByRole("button", { name: /^Записать/ }).click();
-  await expect(page.locator(".restState")).toBeVisible();
+  // Отдых пошёл: наверху он в кольце, кнопки отдыха под кольцом.
+  await expect(page.locator(".wkRestControls")).toBeVisible();
   await page.clock.runFor(5 * 60 * 1000);
   await expect(page.locator(".restState")).toHaveCount(0);
+  await expect(page.locator(".wkRestControls")).toHaveCount(0);
   const counts = await page.evaluate(() => { const w = window as unknown as { __vibrations: number; __beeps: number }; return { v: w.__vibrations, b: w.__beeps }; });
   expect(counts).toEqual({ v: 1, b: 2 });
 

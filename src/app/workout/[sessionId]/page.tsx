@@ -159,7 +159,11 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
     return () => observer.disconnect();
   }, [bottomNode]);
 
-  useEffect(() => { void params.then(({ sessionId }) => setRouteSessionId(sessionId)); }, [params]);
+  // Без сети сервис-воркер отдаёт одну оболочку плеера на все тренировки — id берём из адреса в строке браузера.
+  useEffect(() => { void params.then(({ sessionId }) => {
+    const fromAddress = window.location.pathname.match(/^\/workout\/([^/]+)$/)?.[1];
+    setRouteSessionId(fromAddress ? decodeURIComponent(fromAddress) : sessionId);
+  }); }, [params]);
   useEffect(() => { const id = window.setInterval(() => setNow(new Date().toISOString()), 1000); return () => window.clearInterval(id); }, []);
 
   const sessionState = state as SessionTrackerState | null;

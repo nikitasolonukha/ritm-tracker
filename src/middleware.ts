@@ -8,14 +8,16 @@ export async function middleware(request: NextRequest) {
   const isPasswordRecovery = request.nextUrl.pathname === "/update-password";
   const isServerEndpoint = ["/api/telegram/webhook", "/api/telegram/worker", "/api/auth/register", "/api/billing/webhook"].includes(request.nextUrl.pathname);
   // Воронка Качариума: приглашение и оферта открываются без входа.
-  const isPublicPage = /^\/(join\/[^/]{1,64}|legal\/offer)$/.test(request.nextUrl.pathname);
+  const isPublicPage = /^\/(join\/[^/]{1,64}|legal\/offer|offline)$/.test(request.nextUrl.pathname);
   const promo = request.nextUrl.pathname === "/" ? request.nextUrl.searchParams.get("promo")?.trim().toUpperCase() : undefined;
   if (promo && /^[A-Z0-9]{4,16}$/.test(promo)) return NextResponse.redirect(new URL(`/join/${promo}`, request.url));
   if (isPublicPage) { const open = NextResponse.next(); open.headers.set("Cache-Control", "private, no-store"); return open; }
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   const demoMode = process.env.RITM_DEMO_MODE === "1" && process.env.VERCEL !== "1";
-  if (isServerEndpoint || demoMode) return NextResponse.next();
+  if (isServerEndpoint) return NextResponse.next();
+  // Демо: один локальный «аккаунт», чтобы сервис-воркер кешировал экраны так же, как для входа.
+  if (demoMode) { const demo = NextResponse.next(); if (!request.nextUrl.pathname.startsWith("/api/")) demo.headers.set("x-ritm-account-id", "demo"); return demo; }
   let response = NextResponse.next({ request });
   const refreshedCookies = new Map<string, { name: string; value: string; options: CookieOptions }>();
   const withCookies = (next: NextResponse) => {

@@ -968,3 +968,80 @@ test.describe("background sync", () => {
     await expect.poll(() => page.evaluate(() => (window as unknown as { __wake: number }).__wake)).toBeGreaterThan(0);
   });
 });
+
+/** Видимые картинки, которые не загрузились (битые). */
+const brokenImages = (page: Page) => page.evaluate(() => Array.from(document.images).filter((image) => image.complete && image.naturalWidth === 0 && image.checkVisibility()).map((image) => image.currentSrc || image.src));
+
+test.describe("offline app shell", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  test("without network every main screen and the player open styled with navigation, a set is logged, unknown pages get the offline screen", async ({ page, context }, info) => {
+    test.skip(info.project.name !== "chromium", "офлайн сервис-воркера — один движок");
+    test.setTimeout(150_000);
+    const dir = `${SHOTS}/offline`;
+    fs.mkdirSync(dir, { recursive: true });
+    await seed(page, { demoNames: true });
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+    // Сервис-воркер сам скачал основные экраны аккаунта после входа.
+    const routes = ["/today", "/workouts", "/progress", "/journal", "/calendar", "/exercises", "/settings"];
+    await expect.poll(() => page.evaluate(async (paths) => {
+      const cache = await caches.open("ritm-account-v4-demo");
+      const found = await Promise.all([...paths, "/workout/offline-shell"].map((path) => cache.match(new URL(path, location.origin).href)));
+      return found.every(Boolean);
+    }, routes), { timeout: 30_000 }).toBe(true);
+    await expect.poll(() => page.evaluate(async () => Boolean(await caches.match("/offline")))).toBe(true);
+
+    await context.setOffline(true);
+    try {
+      for (const route of routes) {
+        await page.goto(route);
+        await expect(page.locator(".bottomNav"), `${route}: навигация`).toBeVisible();
+        const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+        expect(bg, `${route}: стили на месте`).not.toBe("rgba(0, 0, 0, 0)");
+        await expect(page.getByText("Синхронизация недоступна")).toHaveCount(0);
+        await page.waitForTimeout(400);
+        expect(await brokenImages(page), `${route}: картинки из кеша`).toEqual([]);
+        await page.screenshot({ path: `${dir}/${route.slice(1)}.png` });
+      }
+      // Переход по нижней навигации без сети.
+      await page.goto("/today");
+      await page.locator(".bottomNav a[href='/progress']").click();
+      await expect(page).toHaveURL(/\/progress$/);
+      await expect(page.locator(".bottomNav")).toBeVisible();
+      // Тренировка без сети: плеер из общей оболочки, подход записывается в локальное хранилище.
+      await page.goto("/today");
+      await page.getByRole("button", { name: /Начать тренировку/ }).click();
+      const anyway = page.getByRole("button", { name: "Всё равно начать" });
+      if (await anyway.isVisible({ timeout: 1500 }).catch(() => false)) await anyway.click();
+      await expect(page).toHaveURL(/\/workout\/[^/]+$/);
+      await expect(page.locator(".workoutProgress")).toBeVisible({ timeout: 15_000 });
+      const skip = page.getByRole("button", { name: "Пропустить отсчёт" });
+      if (await skip.isVisible({ timeout: 1500 }).catch(() => false)) await skip.click();
+      await recordSet(page);
+      await expect(page.locator(".wkRestControls")).toBeVisible();
+      expect(await brokenImages(page), "плеер: картинки из кеша").toEqual([]);
+      await page.screenshot({ path: `${dir}/player-set-logged.png` });
+      const logged = await page.evaluate((key) => {
+        const state = JSON.parse(localStorage.getItem(key)!);
+        const session = state.workoutSessions.find((item: { status: string }) => item.status === "active");
+        const workout = state.workouts.find((item: { id: string }) => item.id === session.workoutId);
+        return workout.exercises.flatMap((exercise: { sets: Array<{ completed: boolean }> }) => exercise.sets).filter((set: { completed: boolean }) => set.completed).length;
+      }, STATE_KEY);
+      expect(logged, "подход записан без сети").toBe(1);
+      // Перезагрузка плеера без сети — та же тренировка.
+      const url = page.url();
+      await page.reload();
+      await expect(page).toHaveURL(url);
+      await expect(page.locator(".workoutProgress")).toBeVisible({ timeout: 15_000 });
+      // Страница, которой нет в кеше: запасной экран в стиле приложения с навигацией и «Повторить».
+      await page.goto("/journal/workouts/not-cached");
+      await expect(page.locator(".offlinePage")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Повторить" })).toBeVisible();
+      await expect(page.locator(".bottomNav")).toBeVisible();
+      await page.screenshot({ path: `${dir}/fallback.png` });
+    } finally {
+      await context.setOffline(false);
+    }
+  });
+});

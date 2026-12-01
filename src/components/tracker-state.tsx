@@ -58,7 +58,7 @@ function useTrackerStateInternal(demoMode: boolean): TrackerStore {
   /** Последняя неудачная сверка была из-за связи: пропущенная сверка должна снять «нет связи». */
   const offlineNotice = useRef(false);
   const lastRaw = useRef<string | null>(null);
-  useEffect(() => { if (userId && !demoMode) setServiceWorkerAccount(userId); }, [pathname, userId, demoMode]);
+  useEffect(() => { if (userId) setServiceWorkerAccount(userId); }, [pathname, userId]);
 
   function persist(next: TrackerState) {
     const result = writeState(next, account.current);
@@ -256,7 +256,7 @@ function useTrackerStateInternal(demoMode: boolean): TrackerStore {
       if (!alive.current) return;
       account.current = id;
       setUserId(id);
-      setServiceWorkerAccount(demoMode ? undefined : id);
+      setServiceWorkerAccount(id);
       acks.current = readOutboxAcks(id);
       base.current = readSyncCheckpoint(id!)?.fingerprint;
       writeIntent.current = readSyncWriteIntent(id!);

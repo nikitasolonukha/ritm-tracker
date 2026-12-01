@@ -418,6 +418,30 @@ for (const vp of VIEWPORTS) {
 }
 
 /** Доля элемента внутри окна (0…1) — «виден ли таймер» глазами человека. */
+/** Листает страницу шагами по 40 px; в каждом положении считает, насколько видимая плашка отдыха залезает на строки таблицы подходов и на нижнюю панель. */
+async function worstRestOverlap(page: Page) {
+  return page.evaluate(async () => {
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    let worst = { px: 0, at: 0, shown: 0 };
+    for (let y = 0; y <= max + 40; y += 40) {
+      window.scrollTo(0, Math.min(y, max));
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const dock = document.querySelector<HTMLElement>(".restDock.shown");
+      if (!dock) continue;
+      worst.shown += 1;
+      const plate = dock.getBoundingClientRect();
+      if (plate.height < 1) continue;
+      // Верх нижней панели — прозрачный градиент; считаем саму кнопку.
+      const bar = document.querySelector(".wkBottom > .btn:last-child, .wkBottom > :last-child")!.getBoundingClientRect();
+      const rows = Array.from(document.querySelectorAll(".setTable tr")).map((row) => row.getBoundingClientRect());
+      const hits = [...rows, bar].map((r) => Math.min(r.bottom, plate.bottom) - Math.max(r.top, plate.top)).filter((h) => h > 0.5);
+      const px = hits.length ? Math.max(...hits) : 0;
+      if (px > worst.px) { worst = { ...worst, px: Math.round(px), at: Math.min(y, max) }; (worst as Record<string, unknown>).info = JSON.stringify({ y, plate: [plate.top, plate.bottom], bar: [bar.top, bar.bottom], rows: rows.map((r) => [Math.round(r.top), Math.round(r.bottom)]), slot: document.querySelector(".restDockSlot")!.getBoundingClientRect().height }); }
+    }
+    return worst;
+  });
+}
+
 async function viewportRatio(page: Page, selector: string) {
   return page.evaluate((sel) => {
     const element = Array.from(document.querySelectorAll<HTMLElement>(sel)).find((node) => node.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
@@ -461,13 +485,11 @@ for (const vp of VIEWPORTS.filter((item) => item.name === "360" || item.name ===
         expect(await viewportRatio(page, ".wkRingWrap")).toBeLessThan(0.3);
         expect(await viewportRatio(page, ".restState"), "плашка отдыха выехала").toBe(1);
         await expect(page.getByRole("button", { name: "Пропустить отдых" })).toHaveCount(1);
-        // Плашка не закрывает контент: последний элемент над нижней панелью.
-        const gap = await page.evaluate(() => {
-          const bottom = document.querySelector(".wkBottom .restState")!.getBoundingClientRect().top;
-          const items = Array.from(document.querySelectorAll<HTMLElement>(".wk > section, .wk > .wkNext")).filter((el) => el.checkVisibility());
-          return Math.round(bottom - Math.max(...items.map((el) => el.getBoundingClientRect().bottom)));
-        });
-        expect(gap, "контент над плашкой").toBeGreaterThanOrEqual(0);
+        // Плашка не закрывает ни строки таблицы подходов, ни нижнюю кнопку.
+        const worst = await worstRestOverlap(page);
+        expect(worst.px, `перекрытие на скролле ${worst.at}px ${(worst as Record<string, unknown>).info}`).toBe(0);
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await page.waitForTimeout(300);
         await page.locator(".restState").getByRole("button", { name: "+30 секунд" }).click();
         await expect(page.locator(".restState")).toBeVisible();
       }
@@ -607,7 +629,7 @@ test.describe("pro copy", () => {
 
 for (const width of [360, 390]) {
   test.describe(`cosmetics ${width}`, () => {
-    test.use({ viewport: { width, height: 780 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
+    test.use({ viewport: { width, height: width === 390 ? 844 : 780 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
     test(`rest bar keeps set rows visible, side hint has no hanging «·», start-anyway fits one line at ${width}px`, async ({ page }, info) => {
       test.skip(info.project.name !== "chromium", "вьюпорты задаются здесь");
       test.setTimeout(120_000);
@@ -624,10 +646,13 @@ for (const width of [360, 390]) {
       });
       await expect(page.locator(".restDock.shown")).toBeVisible();
       await page.waitForTimeout(900);
-      const overlap = await page.evaluate(() => Math.round(document.querySelector("tr.current")!.getBoundingClientRect().bottom - document.querySelector(".restDock")!.getBoundingClientRect().top));
-      expect(overlap, "плашка не закрывает текущую строку").toBeLessThanOrEqual(0);
       await page.screenshot({ path: `${SHOTS}/${width}/42-rest-dock-rows.png` });
+      // Во всех положениях скролла строки таблицы и кнопка видны целиком.
+      const worst = await worstRestOverlap(page);
+      expect(worst.shown, "плашка показывалась при скролле").toBeGreaterThan(0);
+      expect(worst.px, `перекрытие на скролле ${worst.at}px ${(worst as Record<string, unknown>).info}`).toBe(0);
       await page.evaluate(() => window.scrollTo(0, 0));
+      await expect(page.locator(".wkRestControls")).toBeVisible();
       await finishEarly(page);
       await expect(page.locator(".summaryMetrics")).toBeVisible();
       const hint = page.locator(".xraySide").first();

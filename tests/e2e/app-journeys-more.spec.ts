@@ -196,7 +196,9 @@ test("the rest panel stays compact and does not cover the set controls or the re
   // таймер не налезает на кнопки
   const time = await panel.locator("strong").boundingBox();
   const plus30 = await page.getByRole("button", { name: /^\+30 секунд/ }).boundingBox();
-  expect(plus30!.x).toBeGreaterThanOrEqual(time!.x + time!.width + 4);
+  // время и кнопки не пересекаются: кнопка правее времени или под ним
+  const apart = plus30!.x >= time!.x + time!.width + 4 || plus30!.y >= time!.y + time!.height;
+  expect(apart).toBe(true);
   // после прокрутки вниз вес и повторы целиком выше панели (на низких экранах без прокрутки они частично под ней)
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const panelAfter = await panel.boundingBox();

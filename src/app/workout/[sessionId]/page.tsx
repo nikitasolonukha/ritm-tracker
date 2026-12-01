@@ -139,30 +139,21 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
   // Отдых показывается в большом кольце; когда кольцо ушло из окна (видно < 30%), снизу выезжает плашка.
   const [ringNode, setRingNode] = useState<HTMLDivElement | null>(null);
   const [ringVisible, setRingVisible] = useState(true);
-  const [dockNode, setDockNode] = useState<HTMLDivElement | null>(null);
-  const [dockHeight, setDockHeight] = useState(0);
+  // Высота нижней панели с кнопкой: плашка отдыха прилипает ровно над ней.
+  const [bottomNode, setBottomNode] = useState<HTMLDivElement | null>(null);
+  const [bottomHeight, setBottomHeight] = useState(0);
   useEffect(() => {
     if (!ringNode || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(([entry]) => setRingVisible(Boolean(entry) && entry.intersectionRatio >= 0.3), { threshold: [0, 0.3, 1] });
     observer.observe(ringNode);
     return () => observer.disconnect();
   }, [ringNode]);
-  // Плашка выехала — сдвигаем страницу на её высоту: строки, которые были у нижнего края, остаются над плашкой.
-  const docking = useRef(false);
-  const dockedNow = Boolean(dockNode) && !ringVisible;
   useEffect(() => {
-    if (!dockedNow) { docking.current = false; return; }
-    if (docking.current || !dockHeight) return;
-    docking.current = true;
-    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    window.requestAnimationFrame(() => window.scrollBy({ top: dockHeight, behavior: reduced ? "auto" : "smooth" }));
-  }, [dockedNow, dockHeight]);
-  useEffect(() => {
-    if (!dockNode || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => setDockHeight(dockNode.offsetHeight));
-    observer.observe(dockNode);
+    if (!bottomNode || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setBottomHeight(bottomNode.offsetHeight));
+    observer.observe(bottomNode);
     return () => observer.disconnect();
-  }, [dockNode]);
+  }, [bottomNode]);
 
   useEffect(() => { void params.then(({ sessionId }) => setRouteSessionId(sessionId)); }, [params]);
   useEffect(() => { const id = window.setInterval(() => setNow(new Date().toISOString()), 1000); return () => window.clearInterval(id); }, []);
@@ -482,21 +473,23 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
           </div>
           {error ? <p className="wkError" role="alert">{error}</p> : null}
         </>}
+      {/* Плашка отдыха стоит в потоке прямо над таблицей подходов и прилипает к нижней панели: строки таблицы всегда ниже неё. */}
+      {restRunning && rest && <div className={`restDockSlot${docked ? " open" : ""}`} style={{ bottom: bottomHeight }}>
+        <div className={`restState restDock${docked ? " shown" : ""}${restSec <= 3 ? " overload" : ""}`} role="timer" aria-label="Отдых" inert={!docked} aria-hidden={!docked || undefined}>
+          <span className="restLabel">Отдых</span>
+          <strong>{formatTime(rest.remainingSec)}</strong>
+          <small>Записано: {restSet?.weightKg != null ? `${restSet.weightKg} кг × ` : ""}{restSet?.reps ?? "—"}</small>
+          <div className="restActions">{restButtons}</div>
+          <div className="restBar"><span style={{ width: `${Math.max(0, Math.min(100, (rest.remainingSec / (sessionState.activeTimer?.durationSec || 1)) * 100))}%` }} /></div>
+        </div>
+      </div>}
       {!exerciseDone && <SetTable exercise={exercise} groups={groups} currentKey={current?.key} warmupId={warmup?.id} />}
     </section>
     {!isLastExercise && nextExercise && <button type="button" className="wkNext" onClick={() => update((previousState) => goToExercise(previousState as SessionTrackerState, session.id, session.activeExerciseIndex + 1))}>
       <span><small>Дальше</small><strong>{nextExercise.name}</strong><em>{nextPlan}</em></span><ChevronRight size={20} />
     </button>}
-    {docked ? <div className="wkDockSpace" style={{ height: dockHeight }} aria-hidden="true" /> : null}
-    <div className="wkBottom">
+    <div className="wkBottom" ref={setBottomNode}>
       {recordNote && <p className="wkRecord" role="status" key={recordNote.id}><Trophy size={18} />{recordNote.text}</p>}
-      {restRunning && rest && <div ref={setDockNode} className={`restState restDock${docked ? " shown" : ""}${restSec <= 3 ? " overload" : ""}`} role="timer" aria-label="Отдых" inert={!docked} aria-hidden={!docked || undefined}>
-        <span className="restLabel">Отдых</span>
-        <strong>{formatTime(rest.remainingSec)}</strong>
-        <small>Записано: {restSet?.weightKg != null ? `${restSet.weightKg} кг × ` : ""}{restSet?.reps ?? "—"}</small>
-        <div className="restActions">{restButtons}</div>
-        <div className="restBar"><span style={{ width: `${Math.max(0, Math.min(100, (rest.remainingSec / (sessionState.activeTimer?.durationSec || 1)) * 100))}%` }} /></div>
-      </div>}
       {exerciseDone
         ? <>
           <div className="wkMore"><Button block icon={Plus} onClick={addSet}>Ещё подход</Button><Button block icon={Plus} onClick={() => setAddOpen(true)}>Упражнение</Button></div>

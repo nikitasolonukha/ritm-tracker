@@ -521,13 +521,21 @@ h1.caption, h2.caption { text-wrap: balance; }
 .wkRestControls { display: flex; justify-content: center; gap: var(--s-2); margin-top: calc(var(--s-2) * -1); }
 .wkRestControls .btn { min-height: 48px; padding: 0 var(--s-4); white-space: nowrap; }
 .wkRestControls .restSkip { width: 48px; padding: 0; }
-/* Плашка отдыха выезжает над главной кнопкой, только когда кольцо ушло из окна; место под неё — .wkDockSpace. */
-.wkBottom .restDock { position: absolute; right: var(--s-4); bottom: calc(100% - var(--s-2)); left: var(--s-4); opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(16px); transition: opacity 180ms ease-out, transform 180ms ease-out, visibility 0s linear 180ms; }
-.wkBottom .restDock.shown { opacity: 1; visibility: visible; pointer-events: auto; transform: none; transition: opacity 180ms ease-out, transform 180ms ease-out, visibility 0s; }
+/* Плашка выехала — верхний комплект прячем, место остаётся (без прыжка вёрстки). */
+.wkRestControls[inert] { visibility: hidden; }
+/* Плашка отдыха раскрывается над таблицей подходов, только когда кольцо ушло из окна, и прилипает к нижней панели. */
+.restDockSlot { position: sticky; z-index: 4; display: grid; grid-template-rows: 0fr; margin-bottom: 0; transition: grid-template-rows 180ms ease-out, margin-bottom 180ms ease-out; }
+.restDockSlot.open { grid-template-rows: 1fr; margin-bottom: var(--s-3); }
+/* Внутри карточки плашка уже, чем нижняя панель: время над кнопками, кнопки во всю ширину. */
+.restDockSlot .restState { grid-template-areas: "label note" "time time" "actions actions" "bar bar"; padding-block: var(--s-2); }
+.restDockSlot .restState strong { font-size: 36px; }
+.restDockSlot .restActions { display: grid; grid-template-columns: 1fr 1fr auto; }
+.restDockSlot > .restDock { min-height: 0; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(16px); transition: opacity 180ms ease-out, transform 180ms ease-out, visibility 0s linear 180ms; }
+.restDockSlot > .restDock.shown { opacity: 1; visibility: visible; pointer-events: auto; transform: none; transition: opacity 180ms ease-out, transform 180ms ease-out, visibility 0s; }
 .restState.overload { box-shadow: inset 0 0 0 1px var(--overload), 0 -8px 24px rgba(0, 0, 0, 0.35); }
 .restState.overload strong, .restState.overload .restLabel { color: var(--overload); }
 .restState.overload .restBar span { background: var(--overload); }
-@media (prefers-reduced-motion: reduce) { .wkBottom .restDock, .wkBottom .restDock.shown { transform: none; transition: none; } }
+@media (prefers-reduced-motion: reduce) { .restDockSlot, .restDockSlot > .restDock, .restDockSlot > .restDock.shown { transform: none; transition: none; } }
 @media (max-width: 360px) { .restActions { grid-template-columns: 1fr 1fr auto; } }
 .globalRest .stopwatch { flex: 0 0 auto; }
 @media (prefers-reduced-motion: reduce) { .wkReady, .wkRecordFlash { animation: none; } }

@@ -21,6 +21,8 @@ async function completeExercise(page: Page) {
 }
 
 test("demo workout runs from saved plan through summary", async ({ page }, testInfo) => {
+  // Вся тренировка из трёх упражнений: ~20 с на iPhone в одиночку, под нагрузкой полного прогона 30 с мало.
+  test.setTimeout(60_000);
   await page.goto("/workouts");
   await expect(page.getByRole("heading", { name: "Тренировки" })).toBeVisible();
   await page.locator("a.programCard").first().click();

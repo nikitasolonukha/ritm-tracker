@@ -67,6 +67,9 @@ function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: numb
 
 const FONT = '"Inter", -apple-system, "Segoe UI", Roboto, sans-serif';
 
+/** Цвета бренда для canvas (CSS-переменные в canvas недоступны). */
+export const BRAND = { bg: "#0e1118", surface: "#171b26", accent: "#ffc72c", text: "#f5f6f8", muted: "#8c97ab", sky: "#5a6b85", line: "rgba(255,255,255,0.08)" } as const;
+
 /** Рисует карточку 1080×1350 (4:5) и отдаёт PNG. Только в браузере. */
 export async function renderShareCard(model: ShareCardModel): Promise<Blob> {
   const { width, height } = SHARE_CARD_SIZE;
@@ -77,18 +80,18 @@ export async function renderShareCard(model: ShareCardModel): Promise<Blob> {
   if (!ctx) throw new Error("Не удалось создать картинку на этом устройстве.");
   try { await document.fonts?.ready; } catch { /* системный шрифт подойдёт */ }
 
-  ctx.fillStyle = "#060709";
+  ctx.fillStyle = BRAND.bg;
   ctx.fillRect(0, 0, width, height);
   const glow = ctx.createRadialGradient(width * 0.1, 0, 0, width * 0.1, 0, width * 0.95);
-  glow.addColorStop(0, "rgba(255, 107, 44, 0.42)");
-  glow.addColorStop(1, "rgba(255, 107, 44, 0)");
+  glow.addColorStop(0, "rgba(255, 199, 44, 0.30)");
+  glow.addColorStop(1, "rgba(255, 199, 44, 0)");
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, width, height);
 
   const pad = 80;
   const inner = width - pad * 2;
   ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = "#ff6b2c";
+  ctx.fillStyle = BRAND.accent;
   ctx.font = `800 40px ${FONT}`;
   ctx.fillText("РИТМ", pad, 130);
   ctx.fillStyle = "#9aa0ac";
@@ -107,7 +110,7 @@ export async function renderShareCard(model: ShareCardModel): Promise<Blob> {
   model.stats.forEach((stat, index) => {
     const x = pad + index * (tileWidth + tileGap);
     roundRect(ctx, x, 330, tileWidth, 190, 32);
-    ctx.fillStyle = "#14171d";
+    ctx.fillStyle = BRAND.surface;
     ctx.fill();
     ctx.strokeStyle = "rgba(255,255,255,0.08)";
     ctx.lineWidth = 2;
@@ -123,9 +126,9 @@ export async function renderShareCard(model: ShareCardModel): Promise<Blob> {
   let y = 600;
   if (model.recordCount > 0) {
     roundRect(ctx, pad, y, inner, 84, 42);
-    ctx.fillStyle = "rgba(255,107,44,0.16)";
+    ctx.fillStyle = "rgba(255,199,44,0.16)";
     ctx.fill();
-    ctx.fillStyle = "#ff8a55";
+    ctx.fillStyle = BRAND.accent;
     ctx.font = `700 34px ${FONT}`;
     ctx.fillText(model.recordCount === 1 ? "Новый рекорд по весу" : `Новых рекордов по весу: ${model.recordCount}`, pad + 36, y + 55);
     y += 124;
@@ -143,7 +146,7 @@ export async function renderShareCard(model: ShareCardModel): Promise<Blob> {
     ctx.font = `500 30px ${FONT}`;
     ctx.fillText(fit(ctx, row.sets, inner), pad, y + 82);
     if (row.record) {
-      ctx.fillStyle = "#ff6b2c";
+      ctx.fillStyle = BRAND.accent;
       ctx.font = `700 28px ${FONT}`;
       ctx.textAlign = "right";
       ctx.fillText("РЕКОРД", width - pad, y + 42);

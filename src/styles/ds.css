@@ -16,8 +16,8 @@
 .btn-primary:hover:not(:disabled) { filter: brightness(1.07); }
 .btn-secondary { border-color: var(--line-strong); background: var(--surface-2); }
 .btn-ghost { background: transparent; color: var(--muted); }
-.btn-danger { border-color: rgba(255, 111, 111, 0.4); background: rgba(255, 111, 111, 0.08); color: var(--danger); }
-.btn-danger-solid { background: linear-gradient(135deg, #ff8f8f, #ff5a5a); color: #2a0707; }
+.btn-danger { border-color: var(--danger-line); background: var(--danger-soft); color: var(--danger); }
+.btn-danger-solid { background: var(--overload); color: #ffffff; }
 .iconBtn { display: inline-grid; place-items: center; width: var(--ctl); height: var(--ctl); padding: 0; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--surface-2); color: var(--text); text-decoration: none; }
 .iconBtn:active:not(:disabled) { transform: scale(0.96); }
 .iconBtn:disabled { opacity: 0.45; }
@@ -27,7 +27,7 @@
 .card { border-radius: var(--r); background: var(--card-sheen), var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 .card-pad { padding: var(--s-4); }
 .card-raised { background: var(--card-sheen), var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
-.card-accent { background: linear-gradient(145deg, rgba(255, 107, 44, 0.2), rgba(255, 107, 44, 0.04)), var(--surface); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.card-accent { background: linear-gradient(145deg, rgba(255, 199, 44, 0.18), rgba(255, 199, 44, 0.03)), var(--surface); box-shadow: inset 0 0 0 1px var(--accent-line); }
 
 /* Переключатель вариантов */
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: var(--r); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
@@ -76,8 +76,9 @@
 .ring { position: relative; display: inline-grid; place-items: center; }
 .ring svg { transform: rotate(-90deg); }
 .ringTrack { fill: none; stroke: var(--surface-3); }
+.display, .ringLabel strong { font-family: var(--font-display-stack); }
 .ringValue { fill: none; stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset 300ms; }
-.ringValue.ok { stroke: var(--ok); }
+.ringValue.ok { stroke: var(--accent); }
 .ringLabel { position: absolute; display: grid; justify-items: center; line-height: 1.1; text-align: center; }
 .ringLabel strong { font-size: var(--fs-lg); font-weight: 800; font-variant-numeric: tabular-nums; }
 .ringLabel small { color: var(--muted); font-size: 11px; }
@@ -119,7 +120,7 @@
 .wkScope { display: grid; gap: var(--s-2); }
 .wkHint { margin: 0; color: var(--muted); font-size: var(--fs-xs); }
 .wkError { margin: 0; color: var(--warning); font-size: var(--fs-sm); }
-.wkBottom { position: sticky; z-index: 5; bottom: 0; display: grid; gap: var(--s-2); margin: auto calc(var(--s-4) * -1) 0; padding: var(--s-4) var(--s-4) calc(var(--s-4) + env(safe-area-inset-bottom)); background: linear-gradient(to bottom, rgba(6, 7, 9, 0), var(--bg) 28%); }
+.wkBottom { position: sticky; z-index: 5; bottom: 0; display: grid; gap: var(--s-2); margin: auto calc(var(--s-4) * -1) 0; padding: var(--s-4) var(--s-4) calc(var(--s-4) + env(safe-area-inset-bottom)); background: linear-gradient(to bottom, rgba(14, 17, 24, 0), var(--bg) 28%); }
 /* Панель отдыха: компактная, ~100px, чтобы не закрывать степперы. Строки не растягиваются (align-content: start). */
 .restState { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "label note" "time actions" "bar bar"; align-content: start; align-items: center; gap: var(--s-1) var(--s-3); padding: var(--s-3) var(--s-4); border-radius: var(--r); background: var(--card-sheen), var(--surface-2); box-shadow: inset 0 0 0 1px var(--accent-line), var(--shadow-1, 0 -8px 24px rgba(0, 0, 0, 0.35)); }
 .restState .restLabel { grid-area: label; color: var(--accent); font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
@@ -157,7 +158,7 @@
 .habitRow.done { opacity: 0.7; }
 .habitMain { display: flex; align-items: center; gap: var(--s-3); min-width: 0; min-height: 60px; padding: 0 var(--s-3) 0 var(--s-4); border: 0; background: transparent; color: var(--text); text-align: left; }
 .habitCheck { display: grid; flex: 0 0 30px; place-items: center; width: 30px; height: 30px; border: 2px solid var(--line-strong); border-radius: 50%; color: var(--on-accent); }
-.habitRow.done .habitCheck { border-color: var(--ok); background: var(--ok); color: #03281a; }
+.habitRow.done .habitCheck { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .habitRow.skipped .habitCheck { border-color: var(--line-strong); background: var(--surface-3); color: var(--muted); }
 .habitText { display: grid; min-width: 0; gap: 2px; overflow-wrap: anywhere; }
 .habitText strong { font-size: var(--fs-md); font-weight: 600; }
@@ -206,7 +207,7 @@
 
 /* Итог тренировки */
 .summaryPage { display: grid; align-content: start; gap: var(--s-4); }
-.summaryHero { display: grid; justify-items: center; gap: var(--s-1); padding: var(--s-6) var(--s-4) var(--s-4); text-align: center; background: radial-gradient(260px 180px at 50% 0, rgba(255, 107, 44, 0.2), transparent 70%); box-shadow: none; }
+.summaryHero { display: grid; justify-items: center; gap: var(--s-1); padding: var(--s-6) var(--s-4) var(--s-4); text-align: center; background: radial-gradient(260px 180px at 50% 0, var(--accent-soft), transparent 70%); box-shadow: none; }
 .summaryBadge { display: grid; place-items: center; width: 72px; height: 72px; margin-bottom: var(--s-2); border-radius: 50%; background: var(--accent-grad); color: var(--on-accent); box-shadow: var(--shadow-accent); }
 .summaryHero h1 { font-size: var(--fs-2xl); font-weight: 800; }
 .summaryHero p { margin: 0; }
@@ -272,7 +273,7 @@
 .machineThumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .machineHero { position: relative; display: block; width: 100%; margin-bottom: var(--s-3); padding: 0; overflow: hidden; border: 0; border-radius: var(--r-lg); background: var(--surface-2); aspect-ratio: 16 / 9; }
 .machineHero img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.machineHero span { position: absolute; right: 0; bottom: 0; left: 0; padding: var(--s-5) var(--s-4) var(--s-3); background: linear-gradient(to top, rgba(6, 7, 9, 0.85), transparent); color: var(--text); font-size: var(--fs-sm); font-weight: 600; text-align: left; }
+.machineHero span { position: absolute; right: 0; bottom: 0; left: 0; padding: var(--s-5) var(--s-4) var(--s-3); background: linear-gradient(to top, rgba(14, 17, 24, 0.85), transparent); color: var(--text); font-size: var(--fs-sm); font-weight: 600; text-align: left; }
 .machineFull { display: block; width: 100%; max-height: 70dvh; border-radius: var(--r); object-fit: contain; background: var(--surface); }
 .wkHead { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-3); }
 .wkHead > div { min-width: 0; flex: 1; }
@@ -339,7 +340,7 @@
 /* Добавление упражнения и рекорд в ходе тренировки */
 .chipRow { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .wkMore { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
-.wkRecord { display: flex; align-items: center; gap: var(--s-2); margin: 0; padding: var(--s-2) var(--s-4); border-radius: var(--r); background: var(--accent-soft, rgba(255, 107, 44, 0.14)); box-shadow: inset 0 0 0 1px var(--accent-line); color: var(--accent); font-size: var(--fs-sm); font-weight: 650; animation: wkRecordIn 260ms ease-out; }
+.wkRecord { display: flex; align-items: center; gap: var(--s-2); margin: 0; padding: var(--s-2) var(--s-4); border-radius: var(--r); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); color: var(--accent); font-size: var(--fs-sm); font-weight: 650; animation: wkRecordIn 260ms ease-out; }
 @keyframes wkRecordIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .wkRecord { animation: none; } }
 
@@ -396,7 +397,7 @@
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sheetUp { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes segFill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-@keyframes ringGlow { 0%, 100% { filter: drop-shadow(0 0 0 rgba(255, 107, 44, 0)); } 50% { filter: drop-shadow(0 0 6px rgba(255, 107, 44, 0.7)); } }
+@keyframes ringGlow { 0%, 100% { filter: drop-shadow(0 0 0 transparent); } 50% { filter: drop-shadow(0 0 6px var(--work-glow)); } }
 .sheetBackdrop { animation: fadeIn 180ms ease-out; }
 .sheet { animation: sheetUp 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 .habitRow.done .habitCheck svg { animation: popIn 260ms ease-out; }

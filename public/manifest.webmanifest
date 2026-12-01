@@ -7,8 +7,8 @@
   "display": "standalone",
   "orientation": "portrait",
   "lang": "ru",
-  "background_color": "#060709",
-  "theme_color": "#060709",
+  "background_color": "#0E1118",
+  "theme_color": "#0E1118",
   "icons": [
     {
       "src": "/icon-192.png",

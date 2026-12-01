@@ -15,7 +15,7 @@ import { Notice, useConfirm } from "@/components/ui";
 import { detectLiveRecord, formatSets, lastExerciseNote, lastPerformance } from "@/lib/exercises";
 import { calculateWorkoutTotals, createRestTimerCommand, formatLocalDate, restoreRestTimer, visibleCopy, type Exercise, type ExerciseSet } from "@/lib/tracker";
 import { cancelWorkoutSession, finishWorkoutSession, type SessionTrackerState } from "@/lib/workout-session";
-import { addExerciseToSession, addExtraSet, addWarmups, currentLogicalSet, currentWarmup, goToExercise, logicalSets, parseRepsInput, parseWeightInput, recordLogicalSet, recordWarmup, setExerciseNote, setExerciseSettings, setSetWeight, setWarmupWeight, skipWarmups, type NewExerciseInput, type WeightScope } from "@/lib/workout-flow";
+import { addExerciseToSession, addExtraSet, addWarmups, currentLogicalSet, currentWarmup, goToExercise, logicalSets, parseRepsInput, parseWeightInput, needsWeightMode, recordLogicalSet, recordWarmup, setExerciseNote, setExerciseSettings, setExerciseWeightMode, setSetWeight, setWarmupWeight, skipWarmups, type NewExerciseInput, type WeightScope } from "@/lib/workout-flow";
 
 const WEIGHT_STEP = 2.5;
 const formatTime = (value: number) => `${Math.floor(value / 60).toString().padStart(2, "0")}:${(value % 60).toString().padStart(2, "0")}`;
@@ -132,6 +132,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
   const [recordNote, setRecordNote] = useState<{ id: number; text: string } | null>(null);
   const [recordFlash, setRecordFlash] = useState<number | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
+  const [modeAsk, setModeAsk] = useState(false);
   const countdownChecked = useRef(false);
   const initKey = useRef<string | undefined>(undefined);
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -300,9 +301,11 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
     update((previousState) => setSetWeight(previousState as SessionTrackerState, session.id, exercise.id, set.id, value, { scope, remember }));
   };
 
-  const record = () => {
+  const record = (modeChosen = false) => {
     if (warmup) { recordWarmupNow(); return; }
     if (!current) return;
+    // Вес есть, а режима нет: спрашиваем «общий / на сторону», чтобы объём не стал молча 0.
+    if (!modeChosen && current.parts.some((part) => !part.set.completed && needsWeightMode(part.set))) { setModeAsk(true); return; }
     unlock();
     if (soundOn) { try { navigator.vibrate?.(12); } catch { /* вибрации нет */ } }
     const entries: Array<{ setId: string; reps: number }> = [];
@@ -491,7 +494,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
             ? <Button variant="primary" size="lg" block icon={Square} onClick={() => setFinishOpen(true)}>Завершить тренировку</Button>
             : <Button variant="primary" size="lg" block onClick={() => update((previousState) => goToExercise(previousState as SessionTrackerState, session.id, session.activeExerciseIndex + 1))}>Следующее упражнение<ChevronRight size={22} /></Button>}
         </>
-        : <Button variant="primary" size="lg" block icon={Check} onClick={record}>{recordLabel}</Button>}
+        : <Button variant="primary" size="lg" block icon={Check} onClick={() => record()}>{recordLabel}</Button>}
     </div>
     <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title="Тренировка">
       <ul className="menuList">
@@ -521,6 +524,13 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
       </div>
     </Sheet>
     <AddExerciseSheet open={addOpen} onClose={() => setAddOpen(false)} state={sessionState} onAdd={addExercise} />
+    <Sheet open={modeAsk} onClose={() => setModeAsk(false)} title="Как считать вес?">
+      <p className="muted">Режим веса не указан. Выберите его, чтобы объём посчитался. Он сохранится для всех подходов упражнения.</p>
+      <div className="sheetActions two">
+        <Button onClick={() => { setModeAsk(false); update((previousState) => setExerciseWeightMode(previousState as SessionTrackerState, session.id, exercise.id, "per-hand")); record(true); }}>На каждую сторону</Button>
+        <Button variant="primary" onClick={() => { setModeAsk(false); update((previousState) => setExerciseWeightMode(previousState as SessionTrackerState, session.id, exercise.id, "total")); record(true); }}>Общий вес</Button>
+      </div>
+    </Sheet>
     <Sheet open={finishOpen} onClose={() => setFinishOpen(false)} title="Завершить тренировку?">
       <p>{groups.every((group) => group.completed) && workout.exercises.every((item) => item.sets.every((set) => set.completed)) ? "Все подходы записаны." : "Незаписанные подходы не попадут в результат. В недельной цели останутся только записанные."}</p>
       <div className="sheetActions two">

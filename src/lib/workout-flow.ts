@@ -83,6 +83,25 @@ export function setSetWeight(
   };
 }
 
+/**
+ * Режим веса для подходов упражнения, где он не указан («Уточнить»). Без режима объём не считается,
+ * поэтому плеер спрашивает его перед записью подхода с весом. Заполненные режимы не меняются.
+ */
+export function setExerciseWeightMode(state: SessionTrackerState, sessionId: string, exerciseId: string, mode: WeightMode): SessionTrackerState {
+  const context = activeContext(state, sessionId, exerciseId);
+  if (!context || !context.exercise.sets.some((set) => !set.weightMode)) return state;
+  return {
+    ...state,
+    workouts: state.workouts.map((workout) => workout.id !== context.workout.id ? workout : {
+      ...workout,
+      exercises: workout.exercises.map((exercise) => exercise.id !== exerciseId ? exercise : { ...exercise, sets: exercise.sets.map((set) => set.weightMode ? set : { ...set, weightMode: mode }) }),
+    }),
+  };
+}
+
+/** Подходу с весом нужен режим, иначе объём молча будет 0. */
+export const needsWeightMode = (set: Pick<ExerciseSet, "weightKg" | "weightMode">) => (set.weightKg ?? 0) > 0 && !set.weightMode;
+
 export function parseRepsInput(raw: string): number | null {
   const text = raw.trim();
   if (!/^\d{1,3}$/.test(text)) return null;

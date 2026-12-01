@@ -3,7 +3,7 @@ import test from "node:test";
 import { createInitialState } from "../src/lib/storage.ts";
 import { calculateWorkoutTotals, completeWorkoutSet } from "../src/lib/tracker.ts";
 import { cancelWorkoutSession, correctHistoricalSet, finishWorkoutSession, startWorkoutSession, type SessionTrackerState } from "../src/lib/workout-session.ts";
-import { addExtraSet, currentLogicalSet, goToExercise, logicalSets, parseRepsInput, parseWeightInput, recordLogicalSet, recordSet, setSetWeight } from "../src/lib/workout-flow.ts";
+import { addExtraSet, currentLogicalSet, goToExercise, logicalSets, needsWeightMode, parseRepsInput, parseWeightInput, recordLogicalSet, recordSet, setExerciseWeightMode, setSetWeight } from "../src/lib/workout-flow.ts";
 
 type Set = { id: string; weightKg: number | null; reps: number | null; completed: boolean; weightMode?: "total" | "per-hand"; component?: "compound-a" | "compound-b"; segmentId?: string };
 
@@ -216,4 +216,18 @@ test("an extra set can be recorded like any other and counts in the totals", () 
   const totals = calculateWorkoutTotals(workoutOf(next, sessionId));
   assert.equal(totals.completedLogicalSets, 4);
   assert.equal(totals.volumeKg, 4 * 40 * 10);
+});
+
+test("a weighted set without a weight mode asks for one, and the chosen mode makes the volume count", () => {
+  const { state, sessionId } = sessionWith([{ id: "sq", name: "Присед", sets: [1, 2].map((n) => ({ id: `u${n}`, weightKg: 5, reps: 8, completed: false })) }]);
+  const exercise = workoutOf(state, sessionId).exercises[0];
+  assert.equal(needsWeightMode(exercise.sets[0]), true);
+  assert.equal(needsWeightMode({ weightKg: null }), false);
+  assert.equal(needsWeightMode({ weightKg: 5, weightMode: "total" }), false);
+  const chosen = setExerciseWeightMode(state, sessionId, "sq", "total");
+  assert.deepEqual(workoutOf(chosen, sessionId).exercises[0].sets.map((set) => set.weightMode), ["total", "total"]);
+  const recorded = recordLogicalSet(chosen, sessionId, "sq", [{ setId: idOf(chosen, sessionId, "sq", "u1"), reps: 8 }]);
+  assert.equal(calculateWorkoutTotals(workoutOf(recorded, sessionId)).volumeKg, 40);
+  // Уже указанный режим не перезаписывается.
+  assert.equal(setExerciseWeightMode(chosen, sessionId, "sq", "per-hand"), chosen);
 });

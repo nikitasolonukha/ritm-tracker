@@ -11,7 +11,7 @@ import fs from "node:fs";
 const SHOTS = "artifacts/ui-review/kacharium-qa";
 const STATE_KEY = "ritm-tracker-state-v1:demo";
 
-type Seed = { closedDaysAgo?: number[]; history?: boolean; demoNames?: boolean };
+type Seed = { closedDaysAgo?: number[]; history?: boolean; demoNames?: boolean; undecidedKg?: number };
 
 /** Готовит состояние демо-аккаунта прямо в localStorage и перезагружает страницу. Даты — по Москве. */
 async function seed(page: Page, options: Seed) {
@@ -37,6 +37,10 @@ async function seed(page: Page, options: Seed) {
       template.exercises[0].muscleGroup = "квадрицепсы";
       template.exercises[1].name = "Отжимания";
       template.exercises[1].muscleGroup = "грудь";
+    }
+    if (options.undecidedKg) {
+      // Режим веса «Уточнить»: вес указан, режима нет.
+      template.exercises[0].sets = template.exercises[0].sets.map((set: Record<string, unknown>) => ({ ...set, weightKg: options.undecidedKg, weightMode: undefined }));
     }
     if (options.history) {
       const date = moscow(9);
@@ -203,6 +207,24 @@ test.describe("workout player", () => {
     await page.getByRole("button", { name: "Пропустить отдых" }).click();
     expect(await page.evaluate(async () => (await caches.keys()).filter((key) => key.startsWith("ritm-public-")))).toEqual(["ritm-public-v7"]);
     await context.setOffline(false);
+  });
+});
+
+test.describe("weight mode", () => {
+  test("a set with weight but no mode asks for the mode, the volume is not silently 0", async ({ page }) => {
+    await seed(page, { demoNames: true, undecidedKg: 5 });
+    await startWorkout(page);
+    await page.getByRole("button", { name: "Пропустить отсчёт" }).click();
+    await recordSet(page, "8");
+    const sheet = page.getByRole("dialog", { name: "Как считать вес?" });
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole("button", { name: "Общий вес" }).click();
+    await expect(sheet).toBeHidden();
+    await expect(page.locator(".wkVolume")).toHaveText("Объём 40 кг");
+    // Режим сохранился: следующий подход записывается без вопроса.
+    await page.getByRole("button", { name: "Пропустить отдых" }).click();
+    await recordSet(page, "8");
+    await expect(page.locator(".wkVolume")).toHaveText("Объём 80 кг");
   });
 });
 

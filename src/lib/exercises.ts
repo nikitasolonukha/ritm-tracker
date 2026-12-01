@@ -89,7 +89,8 @@ export function getExerciseSeries(sessions: ExerciseSession[]) {
 }
 
 export function formatSets(sets: ExerciseSet[]): string {
-  return sets.map((set) => `${set.weightKg == null ? "—" : String(set.weightKg).replace(".", ",")}×${set.reps ?? "—"}`).join(", ");
+  // Без веса (собственный вес) — просто «×8», без прочерка.
+  return sets.map((set) => `${set.weightKg == null ? "" : String(set.weightKg).replace(".", ",")}×${set.reps ?? "—"}`).join(", ");
 }
 
 /** «В прошлый раз»: только факты из предыдущей записанной тренировки, без советов. */

@@ -154,7 +154,7 @@ export function xrayOfWorkout(workout: Workout, index: Map<string, string> = new
 export const XRAY_PHRASES = {
   title: "РЕНТГЕН *НЕДЕЛИ*",
   spike: "РЕЗКИЙ РОСТ *ОБЪЁМА*",
-  days: (n: number) => `${n} дн. с прошлой нагрузки`,
+  days: (n: number) => n === 0 ? "нагрузка сегодня" : n === 1 ? "1 день с прошлой нагрузки" : `${n} дн. с прошлой нагрузки`,
   load: (percent: number) => `нагрузка недели — ${percent}% к среднему`,
   volume: (kg: number) => `объём ${kg.toLocaleString("ru-RU")} кг`,
   sets: (n: number) => `подходов: ${n}`,

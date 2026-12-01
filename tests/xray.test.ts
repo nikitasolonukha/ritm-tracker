@@ -42,7 +42,7 @@ test("one week: volume, sets, days since last load; unconfirmed sets are not cou
   assert.equal(chest.percentOfAverage, null);
   assert.equal(chest.spike, false, "average 0 → no spike flag");
   assert.equal(chest.intensity, 1);
-  assert.deepEqual(chest.exercises, [{ name: "Жим лёжа", sets: 2, volumeKg: 1080 }]);
+  assert.deepEqual(chest.exercises, [{ name: "Жим лёжа", sets: 2, volumeKg: 1080, reps: 18 }]);
   const back = rows.find((row) => row.group === "back")!;
   assert.equal(back.daysSince, 1);
   assert.ok(back.intensity > 0.15 && back.intensity < 1);
@@ -100,4 +100,16 @@ test("workout x-ray lists only the groups worked in that workout", () => {
 test("x-ray wording stays within the allowed list", () => {
   const text = [XRAY_PHRASES.title, XRAY_PHRASES.spike, XRAY_PHRASES.days(3), XRAY_PHRASES.load(140), XRAY_PHRASES.volume(1200), XRAY_PHRASES.sets(4)].join(" ").toLowerCase();
   for (const banned of ["травм", "перетрен", "восстановлен", "готово к нагрузке", "рекомендуем", "советуем"]) assert.ok(!text.includes(banned), banned);
+});
+
+test("bodyweight work shows reps instead of a 0 kg volume", () => {
+  const workout = { id: "bw", date: "2026-12-01", title: "Т", exercises: [{ id: "p", name: "Отжимания", muscleGroup: "грудь", sets: [
+    { id: "a", weightKg: null, reps: 12, completed: true }, { id: "b", weightKg: null, reps: 10, completed: true }, { id: "c", weightKg: null, reps: 9, completed: false },
+  ] }] };
+  const [chest] = xrayOfWorkout(workout);
+  assert.equal(chest.volumeKg, 0);
+  assert.equal(chest.reps, 22);
+  assert.equal(chest.exercises[0].reps, 22);
+  assert.equal(XRAY_PHRASES.amount(chest.volumeKg, chest.reps), "повторов: 22");
+  assert.equal(XRAY_PHRASES.amount(1200, 30), XRAY_PHRASES.volume(1200));
 });

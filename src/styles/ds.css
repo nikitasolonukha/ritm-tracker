@@ -524,25 +524,34 @@ h1.caption, h2.caption { text-wrap: balance; }
 .xray { display: grid; gap: var(--s-3); padding: var(--s-4); border-radius: var(--r); background: var(--card-sheen), var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 .xrayHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); }
 .xraySpike { box-shadow: inset 0 0 0 1px var(--overload); }
-.xrayStage { display: flex; justify-content: center; gap: var(--s-4); }
-.xrayBody { width: min(46vw, 180px); height: auto; aspect-ratio: 1 / 2; }
-.xray.compact .xrayBody { width: min(28vw, 96px); }
-.xrayOutline { fill: none; stroke: var(--figure-shade); stroke-width: 2; stroke-linejoin: round; }
-.xrayRegion { fill: var(--accent); stroke: transparent; stroke-width: 2; cursor: pointer; transition: fill-opacity 300ms; }
-.xrayRegion.spike { stroke: var(--overload); }
-.xrayRegion.selected { stroke: var(--text); }
+.xrayStage { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); justify-items: center; align-items: end; gap: var(--s-3); width: 100%; margin-inline: auto; }
+.xray:not(.compact) .xrayStage { max-width: 260px; }
+.xray.compact .xrayStage { max-width: 320px; }
+.xrayBody { display: block; width: 100%; height: auto; aspect-ratio: 1 / 2; overflow: visible; }
+.xrayPart { fill: rgba(211, 215, 222, 0.1); stroke: var(--figure); stroke-width: 1px; stroke-linejoin: round; vector-effect: non-scaling-stroke; transition: fill 200ms, fill-opacity 200ms; }
+.xrayPart.body { fill: rgba(211, 215, 222, 0.16); }
+.xrayPart.active { fill: var(--accent); }
+.xrayPart.active.spike { fill: var(--overload); fill-opacity: 1 !important; }
+.xrayPart.selected { stroke: var(--text); stroke-width: 2.5px; }
+.xrayHit { fill: transparent; stroke: transparent; stroke-width: 8; stroke-linejoin: round; pointer-events: all; }
+.xrayTap { cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .xrayPart { transition: none; } }
+.xrayList > li.selected .xrayRow { box-shadow: inset 0 0 0 2px var(--accent); }
+.xrayName small { color: var(--muted); font-size: var(--fs-xs); font-weight: 500; }
+.xrayStat { display: grid; gap: 4px; justify-items: start; }
+.xrayStatLabel { color: var(--muted); font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; }
+.xrayTrack { position: relative; display: block; width: 100%; height: 6px; overflow: hidden; border-radius: 999px; background: var(--surface-3); }
+.xrayTrack i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; }
+.xrayStat.days .xrayTrack i { background: var(--accent); }
+.xrayStat.load .xrayTrack i { background: var(--rest); }
+.xrayStat.load.spike .xrayTrack i { background: var(--overload); }
+.xrayStat.load.spike .xrayStatLabel { color: var(--overload); }
 .xrayList { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
 .xrayRow { display: grid; gap: 4px; width: 100%; min-height: var(--ctl); padding: var(--s-2) var(--s-3); border: 0; border-radius: var(--r-sm); background: var(--surface-2); color: var(--text); text-align: left; }
 .xrayRow:disabled { cursor: default; opacity: 1; }
 .xrayRow[aria-expanded="true"] { box-shadow: inset 0 0 0 1px var(--accent-line); }
 .xrayName { font-weight: 650; }
 .xrayMeta { color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
-.xrayBar { position: relative; display: block; overflow: hidden; padding: 2px 8px; border-radius: var(--r-sm); background: var(--surface-3); font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; }
-.xrayBar i { position: absolute; z-index: -1; inset: 0 auto 0 0; }
-.xrayBar { isolation: isolate; }
-.xrayBar.days i { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
-.xrayBar.load i { background: color-mix(in srgb, var(--rest) 35%, transparent); }
-.xrayBar.load.spike i { background: rgba(255, 75, 62, 0.3); box-shadow: inset 2px 0 0 var(--overload); }
 .xrayDetail { display: grid; gap: var(--s-2); }
 .xrayDetail ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .xrayDetail li { display: flex; justify-content: space-between; gap: var(--s-3); font-size: var(--fs-sm); }

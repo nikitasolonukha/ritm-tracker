@@ -49,7 +49,7 @@ export function normalizeMuscleGroup(text: string | null | undefined): MuscleGro
   return "other";
 }
 
-export type XrayExercise = { name: string; sets: number; volumeKg: number };
+export type XrayExercise = { name: string; sets: number; volumeKg: number; reps: number };
 export type XrayGroup = {
   group: MuscleGroup;
   label: string;
@@ -57,6 +57,8 @@ export type XrayGroup = {
   volumeKg: number;
   /** Подходов за 7 дней (пара «правая + левая» — один подход). */
   sets: number;
+  /** Повторов в подтверждённых подходах за 7 дней: для упражнений с собственным весом, где объём 0 кг. */
+  reps: number;
   /** Дней с последней подтверждённой нагрузки; `null` — нагрузки не было. */
   daysSince: number | null;
   /** Средний недельный объём за 4 недели до текущих 7 дней. */
@@ -92,7 +94,7 @@ export function muscleGroupIndex(exercises: Iterable<Pick<Exercise, "name" | "mu
  */
 export function xrayWeek(workouts: Workout[], today: string, index: Map<string, string> = new Map()): XrayGroup[] {
   const todayIndex = dayIndex(today);
-  type Acc = { volumeKg: number; sets: number; lastDay: number | null; previousKg: number; exercises: Map<string, XrayExercise> };
+  type Acc = { volumeKg: number; sets: number; reps: number; lastDay: number | null; previousKg: number; exercises: Map<string, XrayExercise> };
   const acc = new Map<MuscleGroup, Acc>();
   for (const workout of workouts) {
     const day = dayIndex(workout.date);
@@ -102,17 +104,20 @@ export function xrayWeek(workouts: Workout[], today: string, index: Map<string, 
       const done = exercise.sets.map((set, position) => ({ set, position })).filter(({ set }) => set.completed);
       if (!done.length) continue;
       const group = normalizeMuscleGroup(exercise.muscleGroup || index.get(exerciseKey(exercise.name)));
-      const entry = acc.get(group) ?? { volumeKg: 0, sets: 0, lastDay: null, previousKg: 0, exercises: new Map() };
+      const entry = acc.get(group) ?? { volumeKg: 0, sets: 0, reps: 0, lastDay: null, previousKg: 0, exercises: new Map() };
       entry.lastDay = entry.lastDay == null ? day : Math.max(entry.lastDay, day);
       const volume = calculateExerciseVolume(done.map(({ set }) => set));
       if (age < 7) {
         const logical = new Set(done.map(({ set, position }) => logicalSetKey(set, position))).size;
         entry.volumeKg += volume;
         entry.sets += logical;
+        const reps = done.reduce((sum, { set }) => sum + (set.reps ?? 0), 0);
+        entry.reps += reps;
         const key = exerciseKey(exercise.name);
-        const item = entry.exercises.get(key) ?? { name: exercise.name.trim(), sets: 0, volumeKg: 0 };
+        const item = entry.exercises.get(key) ?? { name: exercise.name.trim(), sets: 0, volumeKg: 0, reps: 0 };
         item.sets += logical;
         item.volumeKg += volume;
+        item.reps += reps;
         entry.exercises.set(key, item);
       } else if (age < 35) {
         entry.previousKg += volume;
@@ -128,6 +133,7 @@ export function xrayWeek(workouts: Workout[], today: string, index: Map<string, 
       label: MUSCLE_LABELS[group],
       volumeKg,
       sets: entry.sets,
+      reps: entry.reps,
       daysSince: entry.lastDay == null ? null : todayIndex - entry.lastDay,
       avgWeeklyKg,
       percentOfAverage: avgWeeklyKg > 0 ? Math.round((volumeKg / avgWeeklyKg) * 100) : null,
@@ -158,4 +164,7 @@ export const XRAY_PHRASES = {
   load: (percent: number) => `нагрузка недели — ${percent}% к среднему`,
   volume: (kg: number) => `объём ${kg.toLocaleString("ru-RU")} кг`,
   sets: (n: number) => `подходов: ${n}`,
+  reps: (n: number) => `повторов: ${n}`,
+  /** Объём, а для собственного веса (0 кг) — повторы. */
+  amount: (kg: number, reps: number) => (kg > 0 ? `объём ${kg.toLocaleString("ru-RU")} кг` : `повторов: ${reps}`),
 } as const;

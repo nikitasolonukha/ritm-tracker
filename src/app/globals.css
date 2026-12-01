@@ -90,7 +90,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { border-color
 .headerActions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .sectionHeading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .actionSection { margin-top: 20px; }
-.backLink { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-bottom: 8px; padding: 0 12px 0 8px; border-radius: var(--r); color: var(--muted); text-decoration: none; }
+.backLink { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; margin-bottom: 8px; padding: 0 12px 0 8px; border-radius: var(--r); color: var(--muted); text-decoration: none; }
 
 /* Кнопки */
 .primary, .secondary, .iconButton, .textButton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: var(--r); text-align: center; text-decoration: none; transition: background-color 120ms, transform 120ms; }
@@ -116,7 +116,7 @@ select { appearance: none; color-scheme: dark; padding-right: 40px; background-c
 .appSelect.desktop > select { display: none; }
 .appSelectButton { display: flex; width: 100%; min-height: 48px; align-items: center; justify-content: space-between; gap: 12px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-2); color: var(--text); text-align: left; }
 .appSelectMenu { position: absolute; z-index: 30; top: calc(100% + 6px); right: 0; left: 0; max-height: 240px; margin: 0; padding: 6px; overflow: auto; list-style: none; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4); }
-.appSelectMenu button { display: flex; width: 100%; min-height: 44px; align-items: center; padding: 8px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--text); text-align: left; }
+.appSelectMenu button { display: flex; width: 100%; min-height: 48px; align-items: center; padding: 8px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--text); text-align: left; }
 .appSelectMenu button:hover:not(:disabled) { background: var(--surface-2); }
 .appSelectMenu button[aria-selected="true"] { background: var(--accent-grad); color: var(--on-accent); }
 
@@ -178,7 +178,7 @@ button.dayCapsule { display: grid; width: 100%; min-width: 0; min-height: 64px; 
 
 /* Настройки */
 .settingsTabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0 0 16px; padding: 4px; border-radius: var(--r); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
-.settingsTabs button { min-width: 0; min-height: 44px; padding: 0 4px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 14px; }
+.settingsTabs button { min-width: 0; min-height: 48px; padding: 0 4px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 14px; }
 .settingsTabs button[aria-selected="true"] { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); font-weight: 600; }
 .settingsEditor, .settingsSection { padding: 4px 0 16px; }
 .settingsEditor .sectionHeading { margin-top: 16px; }
@@ -193,7 +193,7 @@ button.dayCapsule { display: grid; width: 100%; min-width: 0; min-height: 64px; 
 .twoCols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .weekdayPicker { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; border: 0; }
 .weekdayPicker legend { margin-bottom: 4px; color: var(--muted); font-size: 13px; font-weight: 600; }
-.weekdayPicker label { min-height: 44px; }
+.weekdayPicker label { min-height: 48px; }
 .setEditors { display: grid; gap: 8px; }
 .segmentEditor { display: grid; gap: 6px; }
 .setPart { display: grid; gap: 8px; align-items: end; }
@@ -243,15 +243,15 @@ button.dayCapsule { display: grid; width: 100%; min-width: 0; min-height: 64px; 
 
 /* Синхронизация */
 .globalRest { position: fixed; z-index: 15; right: 12px; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 8px); left: 12px; display: flex; align-items: center; gap: 8px; max-width: 696px; margin: 0 auto; padding: 8px 8px 8px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-2); }
-.globalRest a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-right: auto; color: var(--text); text-decoration: none; font-variant-numeric: tabular-nums; }
+.globalRest a { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; margin-right: auto; color: var(--text); text-decoration: none; font-variant-numeric: tabular-nums; }
 .syncConflict { position: fixed; z-index: 20; right: 12px; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 8px); left: 12px; max-width: 696px; margin: 0 auto; padding: 16px; border: 1px solid rgba(245, 192, 101, 0.5); border-radius: var(--r); background: var(--surface-2); }
 .syncConflict p { margin: 6px 0 12px; color: var(--muted); }
 .syncConflict div { display: flex; flex-wrap: wrap; gap: 8px; }
 .outboxStatus { margin: 16px 0 0; color: var(--muted); font-size: 14px; }
-.outboxStatus .textButton { min-height: 44px; margin-left: 8px; }
+.outboxStatus .textButton { min-height: 48px; margin-left: 8px; }
 
 /* Общие элементы интерфейса */
-.headerAction { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface-2); color: var(--text); font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+.headerAction { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface-2); color: var(--text); font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap; }
 .headerAction svg { color: var(--accent); }
 .headerActions { flex-wrap: wrap; }
 .notice { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 12px; padding: 12px 14px; border-radius: var(--r); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--text); font-size: 14px; }
@@ -363,7 +363,7 @@ button.dayCapsule { display: grid; width: 100%; min-width: 0; min-height: 64px; 
 .settingsTabs button[aria-pressed="true"] { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); font-weight: 600; }
 .settingsTabs button:disabled { opacity: 0.4; }
 .delayChips { display: flex; flex-wrap: wrap; gap: 8px; }
-.delayChips button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface-2); color: var(--text); font-size: 15px; }
+.delayChips button { min-height: 48px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface-2); color: var(--text); font-size: 15px; }
 .delayChips button[aria-pressed="true"] { border-color: transparent; background: var(--accent-grad); color: var(--on-accent); font-weight: 650; }
 .reminderTime { width: 100%; min-width: 0; max-width: 100%; appearance: none; -webkit-appearance: none; text-align: center; }
 @media (max-width: 380px) { .settingsTabs button { font-size: 13px; padding: 0 2px; } }

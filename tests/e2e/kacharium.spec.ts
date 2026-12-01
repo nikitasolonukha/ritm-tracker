@@ -771,3 +771,39 @@ test.describe("player menu icons", () => {
     await expect(item.locator("svg.lucide-play")).toHaveCount(0);
   });
 });
+
+test.describe("not found, favicon, manifest", () => {
+  test("an unknown address shows the app-styled 404 in Russian with «На главную»", async ({ page }) => {
+    const response = await page.goto("/no-such-page");
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("страницы нет", { ignoreCase: true });
+    await expect(page.locator(".notFound img")).toBeVisible();
+    const look = await page.evaluate(() => ({ bg: getComputedStyle(document.body).backgroundColor, font: getComputedStyle(document.querySelector("h1")!).fontFamily }));
+    expect(look.bg).not.toBe("rgb(255, 255, 255)");
+    expect(look.font.toLowerCase()).toContain("oswald");
+    await expect(page.getByText("This page could not be found")).toHaveCount(0);
+    await page.getByRole("link", { name: "На главную" }).click();
+    await expect(page).toHaveURL(/\/(today|onboarding)$/);
+  });
+
+  test("favicon.ico is served and linked in the head", async ({ page }) => {
+    const icon = await page.request.get("/favicon.ico");
+    expect(icon.ok()).toBe(true);
+    const bytes = await icon.body();
+    expect([...bytes.subarray(0, 4)]).toEqual([0, 0, 1, 0]);
+    await page.goto("/onboarding");
+    await expect(page.locator("head link[rel~='icon'][href^='/favicon.ico']").first()).toBeAttached();
+  });
+
+  test("the manifest lets the app rotate, and the app holds up in landscape", async ({ page }) => {
+    const manifest = await (await page.request.get("/manifest.webmanifest")).json();
+    expect(manifest.orientation).toBe("any");
+    await page.setViewportSize({ width: 844, height: 390 });
+    for (const path of ["/onboarding", "/today", "/progress"]) {
+      await page.goto(path);
+      await page.waitForTimeout(300);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, `${path}: нет горизонтального скролла`).toBeLessThanOrEqual(0);
+    }
+  });
+});

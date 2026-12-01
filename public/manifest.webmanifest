@@ -5,7 +5,7 @@
   "start_url": "/today",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "lang": "ru",
   "background_color": "#0E1118",
   "theme_color": "#0E1118",

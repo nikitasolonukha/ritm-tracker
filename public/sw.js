@@ -87,6 +87,12 @@ self.addEventListener("message", (event) => {
   if (event.data?.type === "clear-account") event.waitUntil(clearActiveAccount());
 });
 
+// Background Sync: связь вернулась — будим открытые вкладки, очередь лежит в их локальном хранилище.
+self.addEventListener("sync", (event) => {
+  if (event.tag !== "ritm-sync") return;
+  event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => clients.forEach((client) => client.postMessage({ type: "sync-now" }))));
+});
+
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const isNavigation = event.request.mode === "navigate";

@@ -946,3 +946,25 @@ test.describe("one rest timer", () => {
     });
   }
 });
+
+test.describe("background sync", () => {
+  test("a Background Sync event from the worker wakes the open page to send its queue", async ({ page, context }, info) => {
+    test.skip(info.project.name !== "chromium", "CDP есть только в Chromium");
+    await seed(page, { demoNames: true });
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    await page.evaluate(() => {
+      const w = window as unknown as { __wake: number };
+      w.__wake = 0;
+      navigator.serviceWorker.addEventListener("message", (event) => { if (event.data?.type === "sync-now") w.__wake += 1; });
+    });
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("ServiceWorker.enable");
+    const registrationId = await new Promise<string>((resolve) => {
+      cdp.on("ServiceWorker.workerRegistrationUpdated", ({ registrations }) => { const found = registrations.find((item: { scopeURL: string; isDeleted: boolean }) => !item.isDeleted); if (found) resolve(found.registrationId); });
+    });
+    const origin = new URL(page.url()).origin;
+    await cdp.send("ServiceWorker.dispatchSyncEvent", { origin, registrationId, tag: "ritm-sync", lastChance: false });
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __wake: number }).__wake)).toBeGreaterThan(0);
+  });
+});

@@ -1,6 +1,20 @@
 import { stableStringify } from "./tracker.ts";
 
 export type SyncRecoveryRemote<T> = { payload?: T | null; version?: number };
+
+export const OFFLINE_SAVED_TEXT = "Нет сети, сохранено на устройстве, отправим позже";
+
+/**
+ * Текст ошибки синхронизации для человека. Сетевые сбои браузера («Failed to fetch», «Load failed», «NetworkError…»),
+ * таймаут и офлайн превращаются в одну русскую фразу; остальные сообщения уже написаны по-русски и проходят как есть.
+ */
+export function syncErrorText(error: unknown, online: boolean): string {
+  const name = typeof error === "object" && error !== null && "name" in error ? String((error as { name: unknown }).name) : "";
+  const message = error instanceof Error ? error.message : "";
+  const network = !online || name === "AbortError" || name === "TimeoutError" || /failed to fetch|load failed|networkerror|network request failed/i.test(message);
+  if (network) return OFFLINE_SAVED_TEXT;
+  return message || "Нет связи. Локальные данные сохранены.";
+}
 export type SyncWriteIntent = { expectedRevision: number; fingerprint: string };
 
 export function syncFingerprint(state: { outbox?: Array<{ status: string }> }): string {

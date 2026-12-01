@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canSkipPoll, syncFingerprint } from "../src/lib/sync.ts";
+import { canSkipPoll, OFFLINE_SAVED_TEXT, syncErrorText, syncFingerprint } from "../src/lib/sync.ts";
 
 const local = { habits: [{ id: "a" }], outbox: [{ id: "o1", type: "habit.completed", status: "accepted" }] };
 const checkpoint = { revision: 7, fingerprint: syncFingerprint(local) };
@@ -27,4 +27,17 @@ test("local changes, unsent actions or an unfinished write are never skipped", (
 test("outbox statuses alone do not count as a local change", () => {
   const acknowledged = { ...local, outbox: [{ id: "o1", type: "habit.completed", status: "sent" }] };
   assert.equal(canSkipPoll({ local: acknowledged, checkpoint, remoteVersion: 7 }), true);
+});
+
+test("network failures read as one Russian phrase, own Russian messages pass through", () => {
+  assert.equal(OFFLINE_SAVED_TEXT, "Нет сети, сохранено на устройстве, отправим позже");
+  assert.equal(syncErrorText(new TypeError("Failed to fetch"), true), OFFLINE_SAVED_TEXT);
+  assert.equal(syncErrorText(new TypeError("Load failed"), true), OFFLINE_SAVED_TEXT);
+  assert.equal(syncErrorText(new TypeError("NetworkError when attempting to fetch resource."), true), OFFLINE_SAVED_TEXT);
+  assert.equal(syncErrorText(Object.assign(new Error("signal timed out"), { name: "TimeoutError" }), true), OFFLINE_SAVED_TEXT);
+  assert.equal(syncErrorText(new Error("Сервер временно недоступен. Данные сохранены на устройстве."), false), OFFLINE_SAVED_TEXT);
+  assert.equal(syncErrorText(new Error("Сервер временно недоступен. Данные сохранены на устройстве."), true), "Сервер временно недоступен. Данные сохранены на устройстве.");
+  // Ошибка в коде — не «нет сети».
+  assert.equal(syncErrorText(new TypeError("Cannot read properties of undefined"), true), "Cannot read properties of undefined");
+  assert.ok(!/fetch/i.test(syncErrorText(new TypeError("Failed to fetch"), true)));
 });

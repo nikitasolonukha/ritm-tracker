@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { backupSyncConflict, clearSyncWriteIntent, getStorageKey, migrateState, readLegacyOffer, readOutboxAcks, readStateSafely, readSyncCheckpoint, readSyncWriteIntent, shouldShowLegacyOffer, writeLegacyOffer, writeSyncCheckpoint, writeSyncWriteIntent, writeOutboxAck, writeState, type TrackerState } from "@/lib/storage";
-import { acknowledgeSavedHabits, canSkipPoll, confirmedSyncWrite, decideLostPutResponse, decideSyncDirection, prepareSyncPayload, syncFingerprint, type SyncWriteIntent } from "@/lib/sync";
+import { OFFLINE_SAVED_TEXT, acknowledgeSavedHabits, canSkipPoll, confirmedSyncWrite, syncErrorText, decideLostPutResponse, decideSyncDirection, prepareSyncPayload, syncFingerprint, type SyncWriteIntent } from "@/lib/sync";
 import { mergeBackup, previewBackup } from "@/lib/backup";
 import { setServiceWorkerAccount } from "@/lib/pwa";
 import Link from "next/link";
@@ -25,6 +25,12 @@ async function request(input: string, init: RequestInit = {}) {
     throw new Error("Войдите снова. Локальные записи сохранены.");
   }
   return response;
+}
+
+/** Просит сервис-воркер прислать «sync-now», когда вернётся сеть (где Background Sync есть). */
+function requestBackgroundSync() {
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+  void navigator.serviceWorker.ready.then((registration) => (registration as ServiceWorkerRegistration & { sync?: { register: (tag: string) => Promise<void> } }).sync?.register("ritm-sync")).catch(() => undefined);
 }
 
 function useTrackerStateInternal(demoMode: boolean): TrackerStore {
@@ -106,7 +112,7 @@ function useTrackerStateInternal(demoMode: boolean): TrackerStore {
   async function sync() {
     if (!ready.current || !account.current || demoMode || !isSupabaseConfigured || !current.current || blocked.current) return;
     if (running.current) { again.current = true; return; }
-    if (!navigator.onLine) { setSyncStatus("offline"); return; }
+    if (!navigator.onLine) { setSyncStatus("offline"); setStorageError(OFFLINE_SAVED_TEXT); requestBackgroundSync(); return; }
     running.current = true;
     const syncAccount = account.current;
     setSyncStatus("syncing");
@@ -207,7 +213,9 @@ function useTrackerStateInternal(demoMode: boolean): TrackerStore {
     } catch (error) {
       if (error instanceof SyncRejected) rejected.current = true;
       offlineNotice.current = !(error instanceof SyncRejected);
-      if (alive.current && account.current === syncAccount) { setSyncStatus(error instanceof SyncRejected ? "error" : "offline"); setStorageError(error instanceof Error ? error.message : "Нет связи. Локальные данные сохранены."); }
+      if (alive.current && account.current === syncAccount) { setSyncStatus(error instanceof SyncRejected ? "error" : "offline"); setStorageError(error instanceof SyncRejected ? error.message : syncErrorText(error, navigator.onLine));
+        // Без сети просим браузер разбудить нас, когда связь вернётся (Background Sync); online и visibilitychange тоже досылают очередь.
+        if (!(error instanceof SyncRejected)) requestBackgroundSync(); }
     } finally { running.current = false; }
   }
   /** Фоновая сверка: сначала спрашиваем у сервера только номер версии и качаем всё, лишь если что-то изменилось. */
@@ -271,6 +279,8 @@ function useTrackerStateInternal(demoMode: boolean): TrackerStore {
     window.addEventListener("storage", onStorage);
     window.addEventListener("online", recover);
     document.addEventListener("visibilitychange", recover);
+    const onWorker = (event: MessageEvent) => { if (event.data?.type === "sync-now") recover(); };
+    navigator.serviceWorker?.addEventListener("message", onWorker);
     const poll = setInterval(recover, 30_000);
     let subscription: { unsubscribe: () => void } | undefined;
     if (!demoMode && isSupabaseConfigured) subscription = createClient().auth.onAuthStateChange((event, session) => {
@@ -279,7 +289,7 @@ function useTrackerStateInternal(demoMode: boolean): TrackerStore {
         window.location.assign("/login");
       }
     }).data.subscription;
-    return () => { alive.current = false; ready.current = false; subscription?.unsubscribe(); clearInterval(poll); clearTimeout(debounce.current); window.removeEventListener("online", recover); window.removeEventListener("storage", onStorage); document.removeEventListener("visibilitychange", recover); };
+    return () => { alive.current = false; ready.current = false; subscription?.unsubscribe(); clearInterval(poll); clearTimeout(debounce.current); window.removeEventListener("online", recover); navigator.serviceWorker?.removeEventListener("message", onWorker); window.removeEventListener("storage", onStorage); document.removeEventListener("visibilitychange", recover); };
   // The worker reads refs so rapid actions and recovery use the latest account snapshot.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demoMode]);

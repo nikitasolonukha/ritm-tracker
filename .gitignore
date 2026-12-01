@@ -19,3 +19,4 @@ artifacts/product-qa-webkit/
 
 .vercel
 .env*
+artifacts/ui-review/

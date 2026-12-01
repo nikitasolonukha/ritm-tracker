@@ -1,0 +1,346 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page, type Response } from "@playwright/test";
+import fs from "node:fs";
+
+/**
+ * «Ритм × Качариум»: полный поток плеера, вехи и заморозка, онбординг, /join, Free без пейволла при RITM_BILLING=0,
+ * «Рентген», экспорт сторис, офлайн-перезагрузка плеера и авто-проверки вёрстки на четырёх вьюпортах.
+ * Запуск: pnpm test:e2e:demo (демо-режим, без Supabase). Скриншоты — artifacts/ui-review/kacharium-qa/<вьюпорт>/.
+ */
+
+const SHOTS = "artifacts/ui-review/kacharium-qa";
+const STATE_KEY = "ritm-tracker-state-v1:demo";
+
+type Seed = { closedDaysAgo?: number[]; history?: boolean; demoNames?: boolean };
+
+/** Готовит состояние демо-аккаунта прямо в localStorage и перезагружает страницу. Даты — по Москве. */
+async function seed(page: Page, options: Seed) {
+  // Демо сохраняет состояние только после первого изменения: «Пропустить» в онбординге ставит onboardedAt.
+  await page.goto("/onboarding");
+  await page.getByRole("button", { name: "Пропустить" }).click();
+  await expect(page).toHaveURL(/\/today$/);
+  await expect.poll(() => page.evaluate((key) => Boolean(localStorage.getItem(key)), STATE_KEY)).toBe(true);
+  await page.evaluate(({ key, options }) => {
+    const state = JSON.parse(localStorage.getItem(key)!);
+    const moscow = (offset: number) => {
+      const date = new Date(Date.now() - offset * 86_400_000);
+      return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Moscow", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+    };
+    const habits = state.habits.filter((habit: { archived?: boolean; type: string }) => !habit.archived && habit.type !== "workout");
+    for (const ago of options.closedDaysAgo ?? []) {
+      const localDate = moscow(ago);
+      for (const habit of habits) state.completions.push({ id: `seed-${habit.id}-${localDate}`, habitId: habit.id, completedAt: `${localDate}T08:00:00.000Z`, localDate, source: "web", outcome: "completed" });
+    }
+    const template = state.workoutTemplates[0];
+    if (options.demoNames) {
+      template.exercises[0].name = "Приседания со штангой";
+      template.exercises[0].muscleGroup = "квадрицепсы";
+      template.exercises[1].name = "Отжимания";
+      template.exercises[1].muscleGroup = "грудь";
+    }
+    if (options.history) {
+      const date = moscow(9);
+      state.workouts.push({ id: "seed-history", date, title: "Прошлая тренировка", exercises: template.exercises.slice(0, 2).map((exercise: { id: string; name: string; muscleGroup?: string }, index: number) => ({
+        id: `seed-${exercise.id}`, name: exercise.name, muscleGroup: exercise.muscleGroup, category: "working",
+        sets: [0, 1, 2].map((n) => ({ id: `seed-${index}-${n}`, weightKg: 2.5, reps: 8, completed: true, weightMode: "total" })),
+      })) });
+    }
+    localStorage.setItem(key, JSON.stringify(state));
+  }, { key: STATE_KEY, options });
+  await page.reload();
+}
+
+async function startWorkout(page: Page) {
+  await page.goto("/today");
+  await page.getByRole("button", { name: /Начать тренировку/ }).click();
+  const anyway = page.getByRole("button", { name: "Всё равно начать" });
+  if (await anyway.isVisible({ timeout: 1500 }).catch(() => false)) await anyway.click();
+  await expect(page.locator(".workoutProgress")).toBeVisible();
+}
+
+async function recordSet(page: Page, reps = "8") {
+  const inputs = page.locator(".repsControl input");
+  for (let index = 0; index < await inputs.count(); index += 1) await inputs.nth(index).fill(reps);
+  await page.getByRole("button", { name: /^Записать/ }).click();
+}
+
+async function finishEarly(page: Page) {
+  const skip = page.getByRole("button", { name: "Пропустить отдых" });
+  if (await skip.isVisible().catch(() => false)) await skip.click();
+  await page.getByRole("button", { name: "Меню тренировки" }).click();
+  await page.getByRole("button", { name: /^Завершить досрочно/ }).click();
+  await page.getByRole("button", { name: "Подтвердить завершение" }).click();
+  await expect(page.locator(".summaryMetrics")).toBeVisible();
+}
+
+const shot = async (page: Page, viewport: string, name: string) => {
+  fs.mkdirSync(`${SHOTS}/${viewport}`, { recursive: true });
+  await page.waitForTimeout(700); // анимации появления (листы, карточки) успевают закончиться
+  return page.screenshot({ path: `${SHOTS}/${viewport}/${name}.png`, fullPage: true });
+};
+const vpName = (page: Page) => String(page.viewportSize()?.width ?? "x");
+
+test.describe("workout player", () => {
+  test("countdown, set, rest controls, live record and summary with story export", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+      Object.defineProperty(navigator, "canShare", { value: undefined, configurable: true });
+    });
+    await seed(page, { history: true, demoNames: true });
+    const vp = vpName(page);
+    await page.goto("/workouts");
+    await shot(page, vp, "10-workouts-list");
+    await startWorkout(page);
+
+    // Отсчёт 3-2-1 внутри кольца, пропускается тапом.
+    await expect(page.locator(".wkReady")).toBeVisible();
+    await shot(page, vp, "11-workout-countdown");
+    await page.getByRole("button", { name: "Пропустить отсчёт" }).click();
+    await expect(page.locator(".wkReady")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Приседания со штангой" })).toBeVisible();
+    // Демо: у «Приседаний» есть видео, грузится только по показу (preload="none").
+    await expect(page.locator(".wkHero video[data-demo=squat]")).toHaveAttribute("preload", "none");
+    await shot(page, vp, "12-workout-set");
+
+    // Живой рекорд: вес выше, чем в прошлой тренировке (2,5 кг).
+    const plus = page.getByRole("button", { name: /^Увеличить вес/ }).first();
+    for (let index = 0; index < 4; index += 1) await plus.click();
+    await recordSet(page);
+    await expect(page.locator(".wkRecordFlash")).toBeVisible();
+    await shot(page, vp, "13-workout-record");
+
+    // Отдых: кольцо в режиме отдыха, секундомер, −10 и +30 двигают таймер, последние 3 секунды — красное кольцо.
+    await expect(page.locator(".restState")).toBeVisible();
+    await expect(page.locator(".wkStopwatch")).toBeVisible();
+    const seconds = async () => {
+      const text = (await page.locator(".restState strong").textContent()) ?? "";
+      const [m, s] = text.replace(/[^\d:]/g, "").split(":").map(Number);
+      return s == null ? m : m * 60 + s;
+    };
+    const before = await seconds();
+    await page.getByRole("button", { name: "−10 секунд" }).click();
+    expect(await seconds()).toBeLessThanOrEqual(before - 9);
+    await page.getByRole("button", { name: "+30 секунд" }).click();
+    expect(await seconds()).toBeGreaterThanOrEqual(before + 18);
+    await shot(page, vp, "14-workout-rest");
+    await page.getByRole("button", { name: "Пропустить отдых" }).click();
+    await expect(page.locator(".restState")).toHaveCount(0);
+
+    // Следующее упражнение и завершение.
+    await page.locator(".wkTab").nth(1).click();
+    await expect(page.getByRole("heading", { name: "Отжимания" })).toBeVisible();
+    await recordSet(page);
+    await page.getByRole("button", { name: "Пропустить отдых" }).click();
+    await finishEarly(page);
+    await expect(page.getByText(/Тренировка (завершена|готова)|Завершена частично/).first()).toBeVisible();
+    await expect(page.locator(".xray").first()).toBeVisible();
+    await shot(page, vp, "20-summary");
+
+    // Сторис 1080×1920 и карточка 1080×1350 — настоящие PNG.
+    for (const [label, width, height, file] of [["В сторис", 1080, 1920, "21-story"], ["Поделиться картинкой", 1080, 1350, "22-card"]] as const) {
+      const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: label }).click()]);
+      const bytes = fs.readFileSync((await download.path())!);
+      expect([...bytes.subarray(1, 4)]).toEqual([0x50, 0x4e, 0x47]);
+      expect(bytes.readUInt32BE(16)).toBe(width);
+      expect(bytes.readUInt32BE(20)).toBe(height);
+      fs.mkdirSync(`${SHOTS}/${vp}`, { recursive: true });
+      fs.writeFileSync(`${SHOTS}/${vp}/${file}-export.png`, bytes);
+    }
+  });
+
+  test("reduced motion: no video, poster only, countdown still works", async ({ browser }) => {
+    const context = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await seed(page, { demoNames: true });
+    await startWorkout(page);
+    await expect(page.locator(".wkReady")).toBeVisible();
+    await page.getByRole("button", { name: "Пропустить отсчёт" }).click();
+    await expect(page.locator(".wkHero video")).toHaveCount(0);
+    await expect(page.locator(".wkHero img[data-demo=squat]")).toBeVisible();
+    const animated = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>(".mascot, .ring, .stopwatch, .wkHero *")).filter((el) => getComputedStyle(el).animationName !== "none" && parseFloat(getComputedStyle(el).animationDuration) > 0.01).length);
+    expect(animated).toBe(0);
+    await context.close();
+  });
+
+  test("Free with billing off finishes 4+ workouts in a week without a paywall", async ({ page }) => {
+    test.setTimeout(120_000);
+    for (let index = 0; index < 4; index += 1) {
+      await startWorkout(page);
+      await expect(page.getByRole("dialog", { name: "Ритм Pro" })).toHaveCount(0);
+      const skip = page.getByRole("button", { name: "Пропустить отсчёт" });
+      if (await skip.isVisible().catch(() => false)) await skip.click();
+      await recordSet(page);
+      await finishEarly(page);
+    }
+    await page.goto("/today");
+    await page.getByRole("button", { name: /Начать тренировку/ }).click();
+    const anyway = page.getByRole("button", { name: "Всё равно начать" });
+    if (await anyway.isVisible({ timeout: 1500 }).catch(() => false)) await anyway.click();
+    await expect(page.locator(".workoutProgress")).toBeVisible();
+    await expect(page.getByText(/тренировки в неделю/)).toHaveCount(0);
+  });
+
+  // Демо-режим не кеширует страницы аккаунта (нет account-id), поэтому перезагрузку офлайн проверяет product-flow.
+  // Здесь: картинки бренда из кеша сервис-воркера без сети и запись подхода с отдыхом офлайн.
+  test("offline: brand images come from the cache and sets are still recorded", async ({ page, context }) => {
+    await seed(page, { demoNames: true });
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    await startWorkout(page);
+    await page.waitForLoadState("networkidle");
+    const load = (src: string) => page.evaluate((url) => new Promise<number>((resolve) => { const img = new Image(); img.onload = () => resolve(img.naturalWidth); img.onerror = () => resolve(0); img.src = url; }), src);
+    expect(await load("/brand/coach/coach-flex@512.webp")).toBe(512);
+    // Cache-first: после первого запроса файл лежит в публичном кеше сервис-воркера.
+    await expect.poll(() => page.evaluate(async () => Boolean(await (await caches.open("ritm-public-v6")).match("/brand/coach/coach-flex@512.webp")))).toBe(true);
+    await context.setOffline(true);
+    expect(await load("/brand/coach/coach-flex@512.webp"), "Качарий без сети").toBe(512);
+    const skip = page.getByRole("button", { name: "Пропустить отсчёт" });
+    if (await skip.isVisible().catch(() => false)) await skip.click();
+    await recordSet(page);
+    await expect(page.locator(".restState")).toBeVisible();
+    await page.getByRole("button", { name: "Пропустить отдых" }).click();
+    expect(await page.evaluate(async () => (await caches.keys()).filter((key) => key.startsWith("ritm-public-")))).toEqual(["ritm-public-v6"]);
+    await context.setOffline(false);
+  });
+});
+
+test.describe("streaks", () => {
+  test("milestone sheet shows once per milestone", async ({ page }) => {
+    await seed(page, { closedDaysAgo: [1, 2, 3] });
+    const sheet = page.getByRole("dialog", { name: "Веха серии" });
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "В сторис" })).toBeVisible();
+    await shot(page, vpName(page), "30-streak-milestone");
+    await sheet.getByRole("button", { name: "Закрыть" }).click();
+    await page.reload();
+    await expect(page.locator(".streakCard")).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Веха серии" })).toHaveCount(0);
+    await shot(page, vpName(page), "31-streak-card");
+  });
+
+  test("a broken streak can be saved by freezing yesterday, once a week", async ({ page }) => {
+    await seed(page, { closedDaysAgo: [2, 3, 4, 5] });
+    const sheet = page.getByRole("dialog", { name: "Веха серии" });
+    if (await sheet.isVisible({ timeout: 1500 }).catch(() => false)) await sheet.getByRole("button", { name: "Закрыть" }).click();
+    const freeze = page.getByRole("button", { name: /Заморозить вчерашний день/ });
+    await expect(freeze).toBeVisible();
+    await shot(page, vpName(page), "32-streak-broken");
+    await freeze.click();
+    await expect(freeze).toHaveCount(0);
+    await expect(page.locator(".streakDay.frozen")).toHaveCount(1);
+    await expect(page.locator(".streakCount b")).not.toHaveText("0");
+  });
+});
+
+test.describe("funnel", () => {
+  test("onboarding: every step, skip on each step", async ({ page }) => {
+    await page.goto("/onboarding");
+    for (let step = 1; step <= 5; step += 1) {
+      await expect(page.getByText(`Шаг ${step} из 5`)).toBeVisible();
+      await shot(page, vpName(page), `40-onboarding-step${step}`);
+      if (step < 5) await page.getByRole("button", { name: "Дальше" }).click();
+    }
+    await page.getByRole("button", { name: "Готово" }).click();
+    await expect(page).toHaveURL(/\/today$/);
+    expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).onboardedAt, STATE_KEY)).toBeTruthy();
+    for (let step = 1; step <= 4; step += 1) {
+      await page.goto("/onboarding");
+      for (let n = 1; n < step; n += 1) await page.getByRole("button", { name: "Дальше" }).click();
+      await page.getByRole("button", { name: "Пропустить" }).click();
+      await expect(page).toHaveURL(/\/today$/);
+    }
+  });
+
+  test("join links keep the promo code and the root link redirects", async ({ page }) => {
+    await page.goto("/join/kach01");
+    await expect(page.getByText("KACH01")).toBeVisible();
+    expect(JSON.parse((await page.evaluate(() => localStorage.getItem("ritm:pending-promo")))!)).toMatchObject({ code: "KACH01", ref: "kacharium" });
+    await shot(page, vpName(page), "50-join");
+    await page.goto("/?ref=kacharium&promo=KACH02");
+    await expect(page).toHaveURL(/\/join\/KACH02$/);
+    await page.goto("/pro");
+    await expect(page.getByText("Сейчас всё открыто бесплатно.")).toBeVisible();
+    await expect(page.getByText(/349/)).toHaveCount(0);
+    await shot(page, vpName(page), "51-pro");
+  });
+});
+
+test.describe("x-ray", () => {
+  test("front and back, tap a group, empty state", async ({ page }) => {
+    await page.goto("/progress");
+    await expect(page.getByText(/Запиши первую/i)).toBeVisible();
+    await shot(page, vpName(page), "60-progress-empty");
+    await seed(page, { demoNames: true });
+    await startWorkout(page);
+    await page.getByRole("button", { name: "Пропустить отсчёт" }).click();
+    await recordSet(page);
+    await page.getByRole("button", { name: "Пропустить отдых" }).click();
+    await finishEarly(page);
+    await page.goto("/progress");
+    const xray = page.locator(".xray").first();
+    await expect(xray).toBeVisible();
+    await xray.getByRole("button", { name: /Передняя поверхность бедра/ }).first().click();
+    await expect(xray.getByText(/кг/).first()).toBeVisible();
+    await xray.getByRole("button", { name: "Сзади" }).click();
+    await shot(page, vpName(page), "61-progress-xray");
+  });
+});
+
+/** Авто-проверки вёрстки: переполнение, зоны нажатия, 404, вес бренда на первом экране, контраст (axe). */
+const VIEWPORTS = [
+  { name: "360", width: 360, height: 780, mobile: true },
+  { name: "390", width: 390, height: 844, mobile: true },
+  { name: "430", width: 430, height: 932, mobile: true },
+  { name: "1440", width: 1440, height: 900, mobile: false },
+];
+const ROUTES = ["/today", "/workouts", "/progress", "/journal", "/calendar", "/settings", "/exercises", "/pro", "/onboarding", "/join/KACH01", "/legal/offer"];
+const BRAND_BUDGET = 350 * 1024;
+
+for (const vp of VIEWPORTS) {
+  test.describe(`layout ${vp.name}`, () => {
+    test.use({ viewport: { width: vp.width, height: vp.height }, isMobile: vp.mobile, hasTouch: vp.mobile, deviceScaleFactor: vp.mobile ? 3 : 1 });
+    test(`every route at ${vp.name}px`, async ({ page }, info) => {
+      test.skip(info.project.name !== "chromium", "четыре вьюпорта задаются здесь, достаточно одного движка");
+      test.setTimeout(240_000);
+      const weights: Record<string, number> = {};
+      for (const [index, route] of ROUTES.entries()) {
+        const failed: string[] = [];
+        let brand = 0;
+        const onResponse = async (response: Response) => {
+          const path = new URL(response.url()).pathname;
+          if (response.status() >= 400) failed.push(`${response.status()} ${path}`);
+          if (path.startsWith("/brand/") && response.request().resourceType() === "image") brand += Number(response.headers()["content-length"] ?? (await response.body().catch(() => Buffer.alloc(0))).length);
+        };
+        page.on("response", onResponse);
+        await page.goto(route);
+        await page.waitForLoadState("networkidle");
+        page.off("response", onResponse);
+        weights[route] = brand;
+        expect(failed, `${route}: ответы с ошибкой`).toEqual([]);
+        expect(brand, `${route}: картинки бренда на первом экране`).toBeLessThanOrEqual(BRAND_BUDGET);
+        const layout = await page.evaluate(() => {
+          const small: string[] = [];
+          for (const el of Array.from(document.querySelectorAll<HTMLElement>("button, a, [role=button], input, select, textarea"))) {
+            const rect = el.getBoundingClientRect();
+            if (rect.width < 2 || rect.height < 2 || getComputedStyle(el).visibility === "hidden" || el.closest("[aria-hidden=true]")) continue;
+            // Исключения: флажки внутри большой подписи, ссылки внутри текста (WCAG 2.5.8), полоса дат на 7 колонок.
+            const label = el.closest("label");
+            if (el instanceof HTMLInputElement && ["checkbox", "radio", "file"].includes(el.type) && label && label.getBoundingClientRect().height >= 44) continue;
+            if (el.tagName === "A" && el.closest("p, small, li") && !el.className) continue;
+            if (el.matches(".dayCapsule, .calendarDay") && rect.height >= 48 && rect.width >= 40) continue;
+            if (rect.width < 48 || rect.height < 48) small.push(`${el.tagName.toLowerCase()}.${el.className} «${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 30)}» ${Math.round(rect.width)}×${Math.round(rect.height)}`);
+          }
+          return { overflow: document.documentElement.scrollWidth - window.innerWidth, small };
+        });
+        expect(layout.overflow, `${route}: горизонтальное переполнение`).toBeLessThanOrEqual(0);
+        expect(layout.small, `${route}: зоны нажатия меньше 48×48`).toEqual([]);
+        const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+        const contrast = axe.violations.filter((violation) => violation.id === "color-contrast").flatMap((violation) => violation.nodes.map((node) => node.target.join(" ")));
+        expect(contrast, `${route}: контраст ниже 4.5:1`).toEqual([]);
+        await shot(page, vp.name, `${70 + index}-${route.replace(/^\//, "").replace(/\//g, "-")}-default`);
+      }
+      fs.writeFileSync(`${SHOTS}/${vp.name}/brand-weights.json`, JSON.stringify(weights, null, 1));
+    });
+  });
+}

@@ -260,7 +260,7 @@ test.describe("funnel", () => {
     await page.goto("/?ref=kacharium&promo=KACH02");
     await expect(page).toHaveURL(/\/join\/KACH02$/);
     await page.goto("/pro");
-    await expect(page.getByText("Сейчас всё открыто бесплатно.")).toBeVisible();
+    await expect(page.getByText("Сейчас всё открыто бесплатно:")).toBeVisible();
     await expect(page.getByText(/349/)).toHaveCount(0);
     await shot(page, vpName(page), "51-pro");
   });
@@ -281,8 +281,14 @@ test.describe("x-ray", () => {
     const xray = page.locator(".xray").first();
     await expect(xray).toBeVisible();
     await xray.getByRole("button", { name: /Передняя поверхность бедра/ }).first().click();
-    await expect(xray.getByText(/кг/).first()).toBeVisible();
+    const detail = xray.getByRole("region", { name: /Упражнения: Передняя поверхность бедра/ });
+    await expect(detail).toBeVisible();
+    // Объём в кг, а для собственного веса — повторы (не «объём 0 кг»).
+    await expect(detail.getByText(/объём [1-9][\d\s]* кг|повторов: [1-9]/).first()).toBeVisible();
+    await expect(xray.getByText("объём 0 кг")).toHaveCount(0);
     await xray.getByRole("button", { name: "Сзади" }).click();
+    // Список следует выбранной стороне: квадрицепсы видны только спереди.
+    await expect(xray.getByRole("button", { name: /Передняя поверхность бедра/ })).toHaveCount(0);
     await shot(page, vpName(page), "61-progress-xray");
   });
 });

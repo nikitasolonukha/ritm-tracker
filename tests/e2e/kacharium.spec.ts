@@ -480,3 +480,25 @@ for (const vp of VIEWPORTS.filter((item) => item.name === "360" || item.name ===
     });
   });
 }
+
+test.describe("onboarding headings", () => {
+  test("every step heading spans the card width with no extra height; programs have no «(пример)»", async ({ page }) => {
+    await page.goto("/onboarding");
+    for (let step = 1; step <= 5; step += 1) {
+      const box = await page.locator(".onboardingCard > .caption").first().evaluate((node) => {
+        const card = node.parentElement!.getBoundingClientRect();
+        const rect = node.getBoundingClientRect();
+        const style = getComputedStyle(node);
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const lines = new Set(Array.from(range.getClientRects()).map((line) => Math.round(line.top))).size;
+        const lineHeight = parseFloat(style.lineHeight);
+        return { width: rect.width / card.width, extra: rect.height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - lines * lineHeight };
+      });
+      expect(box.width, `шаг ${step}: ширина заголовка`).toBeGreaterThan(0.97);
+      expect(box.extra, `шаг ${step}: лишняя высота`).toBeLessThanOrEqual(4);
+      if (step === 4) await expect(page.locator(".onboardingPrograms")).not.toContainText("пример");
+      if (step < 5) await page.getByRole("button", { name: "Дальше" }).click();
+    }
+  });
+});

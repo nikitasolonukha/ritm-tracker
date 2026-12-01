@@ -597,6 +597,9 @@ h1.caption, h2.caption { text-wrap: balance; }
 .joinActions, .onboardingActions { display: grid; gap: var(--s-2); width: 100%; max-width: 420px; }
 .joinNote { max-width: 420px; font-size: var(--fs-sm); }
 .onboarding { display: grid; gap: var(--s-4); }
+/* Заголовок шага на всю ширину карточки, как на первом шаге: одна ширина и высота по тексту. */
+.onboardingCard { align-content: start; }
+.onboardingCard > .caption { justify-self: stretch; align-self: start; }
 .onboardingStep { margin: 0; text-align: center; font-size: var(--fs-sm); }
 .onboardingCard .chipRow { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); }
 .onboardingCard .chip { min-height: 48px; min-width: 48px; }

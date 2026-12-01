@@ -61,7 +61,7 @@ export default function OnboardingPage() {
     {step === 3 && <section className="onboardingCard">
       <Caption as="h1" size="lg" text="Программа из *тгк*" />
       <ul className="onboardingPrograms">{BRAND_PROGRAMS.map((program) => <li key={program.id}>
-        <Chip pressed={programs.includes(program.id)} onClick={() => setPrograms(programs.includes(program.id) ? programs.filter((id) => id !== program.id) : [...programs, program.id])}>{program.title} <small>({program.note})</small></Chip>
+        <Chip pressed={programs.includes(program.id)} onClick={() => setPrograms(programs.includes(program.id) ? programs.filter((id) => id !== program.id) : [...programs, program.id])}>{program.title}</Chip>
         <small className="muted">{program.template.exercises.map((exercise) => exercise.name).join(" · ")}</small>
       </li>)}</ul>
     </section>}

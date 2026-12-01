@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { Minus, Plus } from "lucide-react";
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ComponentType, type ReactNode } from "react";
+import { sceneAsset } from "@/lib/brand-assets";
+import { splitAccent } from "@/lib/mascot-lines";
 
 type IconType = ComponentType<{ size?: number }>;
 type Variant = "primary" | "secondary" | "ghost" | "danger";
@@ -93,15 +95,55 @@ export function Sheet({ open, onClose, title, children, label }: { open: boolean
   </div>;
 }
 
-export function Ring({ value, max, size = 72, stroke = 8, ok, label, sub }: { value: number; max: number; size?: number; stroke?: number; ok?: boolean; label?: ReactNode; sub?: string }) {
+export type RingMode = "work" | "rest" | "overload" | "habit";
+
+/**
+ * Кольцо прогресса. `habit` (по умолчанию) — как раньше: выполнено → жёлтое.
+ * `work` / `rest` / `overload` — кольцо-таймер плеера; `glow` добавляет свечение (выключается при «уменьшить движение»).
+ * `fluid` — размер задаёт CSS (кольцо плеера `min(72vw, 300px)`), `size` тогда только масштаб координат.
+ */
+export function Ring({ value, max, size = 72, stroke = 8, ok, label, sub, mode = "habit", glow, fluid, ariaLabel, className, children }: { value: number; max: number; size?: number; stroke?: number; ok?: boolean; label?: ReactNode; sub?: string; mode?: RingMode; glow?: boolean; fluid?: boolean; ariaLabel?: string; className?: string; children?: ReactNode }) {
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
   const ratio = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
-  return <div className="ring" style={{ width: size, height: size }} role="img" aria-label={`${value} из ${max}`}>
+  const classes = ["ring", mode === "habit" ? "" : `ring-${mode}`, glow ? "ring-glow" : "", fluid ? "ring-fluid" : "", className ?? ""].filter(Boolean).join(" ");
+  return <div className={classes} style={fluid ? undefined : { width: size, height: size }} role="img" aria-label={ariaLabel ?? `${value} из ${max}`}>
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
       <circle className="ringTrack" cx={size / 2} cy={size / 2} r={radius} strokeWidth={stroke} />
       <circle className={`ringValue${ok ? " ok" : ""}`} cx={size / 2} cy={size / 2} r={radius} strokeWidth={stroke} strokeDasharray={circumference} strokeDashoffset={circumference * (1 - ratio)} />
     </svg>
-    <div className="ringLabel"><strong>{label ?? value}</strong>{sub ? <small>{sub}</small> : null}</div>
+    <div className="ringLabel">{label !== undefined || !children ? <strong>{label ?? value}</strong> : null}{sub ? <small>{sub}</small> : null}{children}</div>
+  </div>;
+}
+
+/**
+ * Подпись-плашка в стиле канала: тёмная плашка, прописные (через CSS), ключевые слова жёлтым через `<b>`.
+ * Можно передать `text` со звёздочками: «НУ ЧТО, *СТРОГО*?».
+ */
+export function Caption({ size = "md", as: Tag = "span", text, className, id, children }: { size?: "sm" | "md" | "lg"; as?: "span" | "h1" | "h2" | "p"; text?: string; className?: string; id?: string; children?: ReactNode }) {
+  const content = text ? splitAccent(text).map((part, index) => (part.accent ? <b key={index}>{part.text}</b> : <span key={index}>{part.text}</span>)) : children;
+  return <Tag id={id} className={["caption", `caption-${size}`, className ?? ""].filter(Boolean).join(" ")}>{content}</Tag>;
+}
+
+/** Красный секундомер, как в рилсах канала. Декоративный; при `animate` стрелка делает оборот за 60 с. */
+export function Stopwatch({ size = 28, animate, className }: { size?: 20 | 28 | 40; animate?: boolean; className?: string }) {
+  return <svg className={["stopwatch", animate ? "stopwatch-run" : "", className ?? ""].filter(Boolean).join(" ")} width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+    <rect x="16" y="1" width="8" height="5" rx="1.5" fill="var(--overload)" />
+    <path d="M30 8 L33 5" stroke="var(--overload)" strokeWidth="3" strokeLinecap="round" />
+    <circle cx="20" cy="23" r="14.5" fill="#ffffff" stroke="var(--overload)" strokeWidth="4" />
+    <g className="stopwatchHand"><path d="M20 23 L20 13" stroke="#1a1d24" strokeWidth="2.6" strokeLinecap="round" /></g>
+    <circle cx="20" cy="23" r="2" fill="#1a1d24" />
+  </svg>;
+}
+
+/**
+ * Фон-сцена зала под плеером и итогом. Без файла рендера — градиент «неба» и сетка окон на CSS.
+ * Слой декоративный, не перехватывает нажатия и не задерживает таймер (картинка грузится лениво).
+ */
+export function GymScene() {
+  const src = sceneAsset();
+  return <div className={`gymScene${src ? " hasImage" : ""}`} aria-hidden="true">
+    {/* eslint-disable-next-line @next/next/no-img-element -- фон из карты ассетов, без оптимизатора */}
+    {src ? <img src={src} alt="" decoding="async" loading="lazy" fetchPriority="low" /> : <span className="gymWindows" />}
   </div>;
 }

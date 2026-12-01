@@ -1,4 +1,4 @@
-const PUBLIC_CACHE = "ritm-public-v4";
+const PUBLIC_CACHE = "ritm-public-v5";
 const META_CACHE = "ritm-pwa-meta-v1";
 const ACCOUNT_CACHE_PREFIX = "ritm-account-v4-";
 const ACCOUNT_MARKER = "/__ritm_active_account__";
@@ -93,7 +93,7 @@ self.addEventListener("fetch", (event) => {
   const isAsset = isStaticAsset(event.request);
   const requestUrl = new URL(event.request.url);
   if (requestUrl.origin !== self.location.origin || requestUrl.pathname.startsWith("/api/")) return;
-  const isPublicAsset = isAsset && (requestUrl.pathname.startsWith("/_next/static/") || requestUrl.pathname.startsWith("/machines/") || ["/icon.svg", "/favicon.ico"].includes(requestUrl.pathname));
+  const isPublicAsset = isAsset && (requestUrl.pathname.startsWith("/_next/static/") || requestUrl.pathname.startsWith("/machines/") || requestUrl.pathname.startsWith("/brand/") || ["/icon.svg", "/favicon.ico"].includes(requestUrl.pathname));
   if (!isNavigation && !isAsset) return;
 
   event.respondWith((async () => {

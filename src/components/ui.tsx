@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Dumbbell, Info } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { Caption } from "@/components/ds";
+import { Coach, Figure } from "@/components/mascot";
+import type { CoachPose, FigurePose } from "@/lib/brand-assets";
 
 type IconType = ComponentType<{ size?: number }>;
 
@@ -30,7 +33,13 @@ export function StatTile({ value, label }: { value: ReactNode; label: string }) 
   return <div className="statTile"><strong>{value}</strong><span>{label}</span></div>;
 }
 
-export function EmptyState({ icon: Icon, title, children, action }: { icon?: IconType; title: string; children?: ReactNode; action?: ReactNode }) {
+/**
+ * Пустое состояние. С персонажем (`coach` — Качарий, `figure` — Палыч) заголовок становится подписью-плашкой:
+ * ключевое слово выделяется звёздочками, «ДОБАВЬ ПЕРВУЮ *ПРИВЫЧКУ*».
+ */
+export function EmptyState({ icon: Icon, title, children, action, coach, figure }: { icon?: IconType; title: string; children?: ReactNode; action?: ReactNode; coach?: CoachPose; figure?: FigurePose }) {
+  const persona = coach ? <Coach pose={coach} size={120} /> : figure ? <Figure pose={figure} size={120} /> : null;
+  if (persona) return <section className="emptyState withPersona">{persona}<Caption as="h2" size="md" text={title} />{children ? <p>{children}</p> : null}{action}</section>;
   return <section className="emptyState">{Icon ? <span className="emptyIcon"><Icon size={26} /></span> : null}<h2>{title}</h2>{children ? <p>{children}</p> : null}{action}</section>;
 }
 

@@ -430,3 +430,57 @@ input[type="date"]::-webkit-datetime-edit, input[type="time"]::-webkit-datetime-
 .formCard textarea { min-height: 96px; }
 /* карточка «Сон» отделена от списка привычек */
 .sleepCard { margin-top: var(--s-4); margin-bottom: var(--s-2); }
+
+/* ── brand: kacharium ─────────────────────────────────────────── */
+
+/* Подпись-плашка: прописные через CSS, ключевые слова жёлтым */
+.caption { display: inline-block; max-width: 100%; margin: 0; padding: 6px 12px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--surface-2) 90%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: inset 0 0 0 1px var(--line); color: var(--text); font-family: var(--font-display-stack); font-weight: 600; line-height: 1.2; letter-spacing: 0.02em; text-transform: uppercase; overflow-wrap: anywhere; }
+.caption b { color: var(--accent); font-weight: 700; }
+.caption-sm { font-size: 14px; }
+.caption-md { font-size: 18px; }
+.caption-lg { font-size: 22px; font-weight: 700; }
+h1.caption, h2.caption { text-wrap: balance; }
+
+/* Кольцо-таймер: режимы и свечение */
+.ring-work .ringValue { stroke: var(--work); }
+.ring-rest .ringValue { stroke: var(--rest); }
+.ring-overload .ringValue { stroke: var(--overload); }
+.ring-work, .ring-rest, .ring-overload { --ring-glow: var(--work-glow); }
+.ring-rest { --ring-glow: var(--rest-glow); }
+.ring-overload { --ring-glow: rgba(255, 75, 62, 0.5); }
+.ring-work .ringTrack, .ring-rest .ringTrack, .ring-overload .ringTrack { stroke: var(--line-strong); }
+.ring-glow svg { filter: drop-shadow(0 0 12px var(--ring-glow)); }
+.ring-fluid { width: min(72vw, 300px); height: min(72vw, 300px); }
+.ring-fluid svg { width: 100%; height: 100%; }
+.ring-fluid .ringLabel { inset: 14%; align-content: center; gap: var(--s-1); }
+.ring-fluid .ringLabel strong { font-size: clamp(48px, 18vw, var(--fs-hero)); font-weight: 700; letter-spacing: 0; line-height: 1; }
+.ring-work .ringValue, .ring-rest .ringValue, .ring-overload .ringValue { transition: stroke-dashoffset 1000ms linear, stroke 200ms; }
+
+/* Секундомер */
+.stopwatch { display: inline-block; vertical-align: middle; }
+.stopwatchHand { transform-origin: 20px 23px; }
+.stopwatch-run .stopwatchHand { animation: stopwatchSpin 60s linear infinite; }
+@keyframes stopwatchSpin { to { transform: rotate(360deg); } }
+
+/* Сцена зала: фон под плеером и итогом */
+.gymScene { position: fixed; z-index: -1; inset: 0; overflow: hidden; pointer-events: none; background: radial-gradient(120% 60% at 50% 0%, color-mix(in srgb, var(--sky) 45%, transparent) 0%, transparent 60%), var(--bg); }
+.gymScene img { width: 100%; height: 100%; object-fit: cover; }
+.gymScene::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(14, 17, 24, 0.35) 0%, rgba(14, 17, 24, 0.75) 45%, var(--bg) 85%); }
+.gymWindows { position: absolute; top: 0; right: 0; left: 0; height: 55%; opacity: 0.55; background-image: linear-gradient(90deg, var(--line-strong) 2px, transparent 2px), linear-gradient(0deg, var(--line-strong) 2px, transparent 2px); background-size: calc(100% / 6) 33%, calc(100% / 6) 33%; -webkit-mask-image: linear-gradient(180deg, #000 30%, transparent); mask-image: linear-gradient(180deg, #000 30%, transparent); }
+.hasScene { position: relative; isolation: isolate; }
+
+/* Персонажи: фиксированный размер, без сдвига вёрстки */
+.mascot { position: relative; display: inline-grid; flex: 0 0 auto; place-items: center; }
+.mascot img, .mascot svg { display: block; width: 100%; height: 100%; object-fit: contain; }
+.mascot-coach { animation: coachIn 240ms cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+.coachPop { animation: coachPop 400ms ease-in-out 2; }
+@keyframes coachIn { from { transform: scale(0.9); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes coachPop { 50% { opacity: 0.2; } }
+.exerciseDemo { display: inline-grid; place-items: center; overflow: hidden; border-radius: var(--r); }
+.exerciseDemo video { width: 100%; height: 100%; object-fit: contain; }
+.emptyState.withPersona { justify-items: center; text-align: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ring-glow svg { filter: none; }
+  .stopwatch-run .stopwatchHand, .mascot-coach, .coachPop { animation: none; }
+}

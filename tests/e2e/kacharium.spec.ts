@@ -701,3 +701,44 @@ test.describe("exercise x-ray period", () => {
     await expect(xray.locator(".xrayMeta").first()).toContainText("подходов: 3");
   });
 });
+
+test.describe("story toast", () => {
+  test("«В сторис» without a share sheet downloads the PNG and shows «Картинка сохранена», which goes away by itself", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+      Object.defineProperty(navigator, "canShare", { value: undefined, configurable: true });
+    });
+    await seed(page, { demoNames: true });
+    await startWorkout(page);
+    await page.getByRole("button", { name: "Пропустить отсчёт" }).click();
+    await recordSet(page);
+    await finishEarly(page);
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "В сторис" }).click()]);
+    expect(download.suggestedFilename()).toMatch(/\.png$/);
+    const toast = page.locator(".toast");
+    await expect(toast).toHaveText("Картинка сохранена");
+    await expect(toast).toHaveAttribute("role", "status");
+    const box = await toast.boundingBox();
+    const viewport = page.viewportSize()!;
+    expect(box!.y + box!.height, "тост на экране").toBeLessThanOrEqual(viewport.height);
+    expect(box!.x, "тост не вылезает за край").toBeGreaterThanOrEqual(0);
+    await page.screenshot({ path: `${SHOTS}/story-toast-${test.info().project.name}.png` });
+    await expect(toast).toHaveCount(0, { timeout: 5000 });
+  });
+
+  test("with a share sheet the story goes there as a file and no toast is shown", async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { __shared?: string };
+      Object.defineProperty(navigator, "canShare", { value: (data: { files?: File[] }) => Boolean(data.files?.length), configurable: true });
+      Object.defineProperty(navigator, "share", { value: async (data: { files: File[] }) => { w.__shared = data.files[0].type; }, configurable: true });
+    });
+    await seed(page, { demoNames: true });
+    await startWorkout(page);
+    await page.getByRole("button", { name: "Пропустить отсчёт" }).click();
+    await recordSet(page);
+    await finishEarly(page);
+    await page.getByRole("button", { name: "В сторис" }).click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __shared?: string }).__shared)).toBe("image/png");
+    await expect(page.locator(".toast")).toHaveCount(0);
+  });
+});

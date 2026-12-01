@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { ArrowRight, Check, Clock, Dumbbell, Flame, Moon, Play, SkipForward, Sun, Undo2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppNav } from "@/components/app-nav";
 import { Button, Caption, Card, Ring, Sheet } from "@/components/ds";
 import { Coach } from "@/components/mascot";
 import { useTrackerState } from "@/components/tracker-state";
-import { EmptyState, Notice, PageHeader } from "@/components/ui";
+import { EmptyState, Notice, PageHeader, Toast } from "@/components/ui";
 import { useStartWorkout } from "@/components/use-start-workout";
 import { useEntitlement } from "@/components/use-entitlement";
 import { PaywallSheet } from "@/components/paywall-sheet";
@@ -129,7 +129,8 @@ function SleepCard({ summary, today, update }: { summary: SleepSummary; today: s
 export default function TodayPage() {
   const { state, update, storageError, userId } = useTrackerState();
   const [milestone, setMilestone] = useState<number | null>(null);
-  const [storyState, setStoryState] = useState<"idle" | "working" | "failed">("idle");
+  const [storyState, setStoryState] = useState<"idle" | "working" | "failed" | "downloaded">("idle");
+  const hideToast = useCallback(() => setStoryState((current) => (current === "downloaded" ? "idle" : current)), []);
   const [paywall, setPaywall] = useState(false);
   const router = useRouter();
   const { entitlement, billing } = useEntitlement();
@@ -199,8 +200,8 @@ export default function TodayPage() {
     setStoryState("working");
     try {
       const blob = await renderMilestoneStory(buildMilestoneStoryModel(days, streaks.longest, today), { watermark: !can(entitlement, "story_no_watermark") });
-      await shareOrDownload(blob, storyFileName("streak", today), `Серия ${days} ${russianWord(days, "день", "дня", "дней")}`);
-      setStoryState("idle");
+      const outcome = await shareOrDownload(blob, storyFileName("streak", today), `Серия ${days} ${russianWord(days, "день", "дня", "дней")}`);
+      setStoryState(outcome === "downloaded" ? "downloaded" : "idle");
     } catch { setStoryState("failed"); }
   };
   const planTitle = selectedDate !== today ? "План на этот день" : resolved === habits.length ? "План дня закрыт" : "План дня";
@@ -267,6 +268,7 @@ export default function TodayPage() {
         <Caption as="h2" size="lg" text={`Серия *${milestone ?? 0} ${russianWord(milestone ?? 0, "день", "дня", "дней")}*`} />
         <p className="muted">Закрытых дней подряд. Лучшая серия: {Math.max(streaks.longest, milestone ?? 0)}.</p>
         {storyState === "failed" && <p className="wkError" role="alert">Не получилось собрать картинку. Попробуйте ещё раз.</p>}
+        {storyState === "downloaded" && <Toast text="Картинка сохранена" onDone={hideToast} />}
         <Button variant="primary" size="lg" block disabled={storyState === "working"} onClick={() => milestone && void shareMilestone(milestone)}>{storyState === "working" ? "Готовлю картинку…" : "В сторис"}</Button>
         <Button variant="ghost" block onClick={() => setMilestone(null)}>Закрыть</Button>
       </div>

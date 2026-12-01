@@ -517,6 +517,12 @@ h1.caption, h2.caption { text-wrap: balance; }
 .restState .restLabel { color: var(--rest); }
 .restBar span { background: var(--rest); }
 .restSkip { width: 48px; padding: 0; }
+/* Тост: над нижней навигацией и safe-area, по центру. */
+.toast { position: fixed; z-index: 60; bottom: calc(96px + env(safe-area-inset-bottom)); left: 50%; display: flex; align-items: center; gap: var(--s-2); max-width: calc(100vw - 32px); margin: 0; padding: var(--s-3) var(--s-4); border-radius: var(--r-pill); background: var(--surface-3, var(--surface-2)); box-shadow: inset 0 0 0 1px var(--accent-line), 0 12px 32px rgba(0, 0, 0, 0.6); color: var(--text); font-weight: 600; white-space: nowrap; transform: translateX(-50%); animation: toastIn 180ms ease-out both; }
+.toast svg { color: var(--accent); flex: none; }
+@keyframes toastIn { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+
 /* Кнопки отдыха под кольцом. */
 .wkRestControls { display: flex; justify-content: center; gap: var(--s-2); margin-top: calc(var(--s-2) * -1); }
 .wkRestControls .btn { min-height: 48px; padding: 0 var(--s-4); white-space: nowrap; }

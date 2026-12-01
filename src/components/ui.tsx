@@ -24,6 +24,12 @@ export function HeaderAction({ href, icon: Icon, label, onClick, ariaLabel }: { 
   return <button type="button" className="headerAction" onClick={onClick} aria-label={ariaLabel ?? label}>{content}</button>;
 }
 
+/** Короткое всплывающее сообщение внизу экрана; само исчезает через 2,6 с. */
+export function Toast({ text, onDone }: { text: string; onDone: () => void }) {
+  useEffect(() => { const id = window.setTimeout(onDone, 2600); return () => window.clearTimeout(id); }, [text, onDone]);
+  return <p className="toast" role="status"><CheckCircle2 size={18} /><span>{text}</span></p>;
+}
+
 export function Notice({ tone = "info", children, role }: { tone?: "info" | "success" | "warning" | "error"; children: ReactNode; role?: "alert" | "status" }) {
   const Icon = tone === "success" ? CheckCircle2 : tone === "info" ? Info : AlertTriangle;
   return <p className={`notice ${tone}`} role={role ?? (tone === "error" || tone === "warning" ? "alert" : "status")}><Icon size={18} /><span>{children}</span></p>;

@@ -201,7 +201,7 @@ test("the summary can be shared as a PNG card, or downloaded when the system sha
   expect(bytes.readUInt32BE(16)).toBe(1080);
   expect(bytes.readUInt32BE(20)).toBe(1350);
   expect(bytes.length).toBeGreaterThan(20_000);
-  await expect(page.getByText("Картинка сохранена в загрузки.")).toBeVisible();
+  await expect(page.locator(".toast")).toHaveText("Картинка сохранена");
 });
 
 test("with a system share sheet the PNG card is handed over as a file", async ({ page }) => {
@@ -218,7 +218,7 @@ test("with a system share sheet the PNG card is handed over as a file", async ({
   const shared = await page.evaluate(() => (window as unknown as { __shared: { name: string; size: number; title: string } }).__shared);
   expect(shared.name).toMatch(/^ritm-\d{4}-\d{2}-\d{2}\.png$/);
   expect(shared.size).toBeGreaterThan(20_000);
-  await expect(page.getByText("Картинка сохранена в загрузки.")).toHaveCount(0);
+  await expect(page.locator(".toast")).toHaveCount(0);
 });
 
 test("an exercise note is kept, shown in the journal and offered as a hint next time", async ({ page }) => {

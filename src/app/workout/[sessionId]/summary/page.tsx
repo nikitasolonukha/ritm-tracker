@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { Check, Dumbbell, Share2, Trophy } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Caption, GymScene, LinkButton } from "@/components/ds";
 import { Coach, Figure } from "@/components/mascot";
 import { useTrackerState } from "@/components/tracker-state";
 import { useEntitlement } from "@/components/use-entitlement";
 import { can } from "@/lib/entitlements";
-import { StatTile } from "@/components/ui";
+import { StatTile, Toast } from "@/components/ui";
 import { XRay } from "@/components/xray";
 import { workoutResults } from "@/lib/exercises";
 import { muscleGroupIndex, xrayOfWorkout } from "@/lib/xray";
@@ -26,6 +26,7 @@ export default function WorkoutSummaryPage({ params }: { params: Promise<{ sessi
   const { entitlement } = useEntitlement();
   const [routeSessionId, setRouteSessionId] = useState<string>();
   const [shareState, setShareState] = useState<"idle" | "working" | "shared" | "downloaded" | "failed">("idle");
+  const hideToast = useCallback(() => setShareState((current) => (current === "downloaded" ? "idle" : current)), []);
   const preparedCard = useRef<{ key: string; blob: Blob } | null>(null);
   useEffect(() => { void params.then(({ sessionId }) => setRouteSessionId(sessionId)); }, [params]);
   const prepareRef = useRef<(() => Promise<Blob>) | null>(null);
@@ -94,7 +95,7 @@ export default function WorkoutSummaryPage({ params }: { params: Promise<{ sessi
       <LinkButton href="/today" variant="primary" size="lg" block>Готово</LinkButton>
       <Button icon={Share2} block disabled={shareState === "working"} onClick={() => void shareStory()}>В сторис</Button>
       <Button icon={Share2} block disabled={shareState === "working"} onClick={() => void share()}>{shareState === "working" ? "Готовлю картинку…" : "Поделиться картинкой"}</Button>
-      {shareState === "downloaded" && <p className="muted" role="status">Картинка сохранена в загрузки.</p>}
+      {shareState === "downloaded" && <Toast text="Картинка сохранена" onDone={hideToast} />}
       {shareState === "failed" && <p className="wkError" role="alert">Не получилось собрать картинку. Попробуйте ещё раз.</p>}
       <LinkButton href={`/journal/workouts/${workout.id}`} icon={Dumbbell} block>Открыть в журнале</LinkButton>
     </div>

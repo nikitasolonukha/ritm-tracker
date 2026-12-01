@@ -59,7 +59,7 @@ export function TelegramSettings() {
     <header className="sectionHeading"><h2 id="telegram-heading">Telegram</h2><span className="connectionStatus" role="status">{labels[status]}</span></header>
     {link ? <div className="telegramConnect"><a className="primary" href={link} target="_blank" rel="noreferrer"><ExternalLink size={19} /> Открыть бота</a><p className="muted">Нажмите «Старт» в Telegram. Подтверждение появится здесь автоматически.</p></div>
       : <button className={status === "connected" ? "secondary" : "primary"} disabled={busy} onClick={() => request("connect")}><Send size={18} />{busy ? "Подождите…" : status === "connected" ? "Переподключить Telegram" : "Подключить Telegram"}</button>}
-    <div className="settingsActions"><button className="secondary" disabled={busy} onClick={refresh}><RefreshCw size={17} /> {failed ? "Повторить" : "Проверить подключение"}</button>
+    <div className="settingsActions"><button className="secondary" disabled={busy} onClick={refresh}><RefreshCw size={17} /> {failed || status === "disconnected" ? "Повторить" : "Проверить подключение"}</button>
       {link && <button className="secondary" disabled={busy} onClick={() => request("connect")}>Создать новую ссылку</button>}
       {status === "connected" && <><button className="secondary" disabled={busy} onClick={() => request("test")}><Send size={17} /> Тестовое сообщение</button><button className="secondary dangerButton" disabled={busy} onClick={() => request("disconnect")}><Unplug size={17} /> Отключить</button></>}
     </div>

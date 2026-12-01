@@ -669,3 +669,21 @@ for (const width of [360, 390]) {
     });
   });
 }
+
+test.describe("telegram retry label", () => {
+  test("a «Не подключён» answer from the server offers «Повторить»", async ({ page }) => {
+    let calls = 0;
+    await page.route("**/api/telegram/link", async (route) => { calls += 1; await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ status: "disconnected" }) }); });
+    await page.goto("/onboarding");
+    for (let step = 1; step < 5; step += 1) await page.getByRole("button", { name: "Дальше" }).click();
+    // WebKit в Playwright роняет перехваченный запрос этой страницы — там статус «Нет связи с сервером», кнопка та же.
+    await expect(page.getByRole("region", { name: "Telegram" }).getByRole("status")).toHaveText(test.info().project.name === "chromium" ? "Не подключён" : /Не подключён|Нет связи с сервером/);
+    const retry = page.getByRole("button", { name: "Повторить" });
+    await expect(retry).toBeVisible();
+    await expect(page.getByRole("button", { name: "Проверить подключение" })).toHaveCount(0);
+    const before = calls;
+    await retry.click();
+    if (test.info().project.name === "chromium") await expect.poll(() => calls).toBeGreaterThan(before);
+    await expect(page.getByRole("button", { name: "Повторить" })).toBeVisible();
+  });
+});

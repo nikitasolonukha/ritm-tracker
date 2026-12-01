@@ -1,4 +1,4 @@
-const PUBLIC_CACHE = "ritm-public-v5";
+const PUBLIC_CACHE = "ritm-public-v6";
 const META_CACHE = "ritm-pwa-meta-v1";
 const ACCOUNT_CACHE_PREFIX = "ritm-account-v4-";
 const ACCOUNT_MARKER = "/__ritm_active_account__";
@@ -95,6 +95,21 @@ self.addEventListener("fetch", (event) => {
   if (requestUrl.origin !== self.location.origin || requestUrl.pathname.startsWith("/api/")) return;
   const isPublicAsset = isAsset && (requestUrl.pathname.startsWith("/_next/static/") || requestUrl.pathname.startsWith("/machines/") || requestUrl.pathname.startsWith("/brand/") || ["/icon.svg", "/favicon.ico"].includes(requestUrl.pathname));
   if (!isNavigation && !isAsset) return;
+
+  // Картинки бренда не меняются под одним именем: из кеша сразу, в сеть — только в первый раз.
+  // Видео (destination "video") сюда не попадают: они грузятся по требованию и не кешируются целиком.
+  if (isPublicAsset && requestUrl.pathname.startsWith("/brand/")) {
+    event.respondWith((async () => {
+      const cached = await caches.match(event.request, { cacheName: PUBLIC_CACHE });
+      if (cached) return cached;
+      try {
+        const response = await fetch(event.request);
+        if (response.ok && !response.redirected) { const copy = response.clone(); event.waitUntil(caches.open(PUBLIC_CACHE).then((cache) => cache.put(event.request, copy))); }
+        return response;
+      } catch { return offlineResponse(); }
+    })());
+    return;
+  }
 
   event.respondWith((async () => {
     await ensureActiveAccount();

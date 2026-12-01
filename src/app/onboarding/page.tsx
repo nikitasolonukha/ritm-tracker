@@ -74,6 +74,6 @@ export default function OnboardingPage() {
       {step < 4 ? <Button variant="primary" size="lg" block onClick={() => setStep(step + 1)}>Дальше</Button> : <Button variant="primary" size="lg" block onClick={finish}>Готово</Button>}
       <Button variant="ghost" block onClick={step < 4 ? skip : finish}>{step < 4 ? "Пропустить" : "Позже"}</Button>
     </div>
-    <p className="muted"><Link href="/pro">Что даёт Pro</Link></p>
+    <p className="onboardingMoreRow"><Link className="onboardingMore" href="/pro">Промокод и Pro</Link></p>
   </main>;
 }

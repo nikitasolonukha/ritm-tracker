@@ -1,0 +1,236 @@
+{
+ "generated": "2026-12-01",
+ "totalBytes": 1839515,
+ "files": {
+  "coach": [
+   {
+    "path": "/brand/coach/coach-crossed@1024.webp",
+    "bytes": 36004,
+    "width": 1024,
+    "height": 1024
+   },
+   {
+    "path": "/brand/coach/coach-crossed@512.webp",
+    "bytes": 17932,
+    "width": 512,
+    "height": 512
+   },
+   {
+    "path": "/brand/coach/coach-flex@1024.webp",
+    "bytes": 49470,
+    "width": 1024,
+    "height": 1024
+   },
+   {
+    "path": "/brand/coach/coach-flex@512.webp",
+    "bytes": 24224,
+    "width": 512,
+    "height": 512
+   },
+   {
+    "path": "/brand/coach/coach-point@1024.webp",
+    "bytes": 40822,
+    "width": 1024,
+    "height": 1024
+   },
+   {
+    "path": "/brand/coach/coach-point@512.webp",
+    "bytes": 20268,
+    "width": 512,
+    "height": 512
+   },
+   {
+    "path": "/brand/coach/coach-record@1024.webp",
+    "bytes": 52126,
+    "width": 1024,
+    "height": 1024
+   },
+   {
+    "path": "/brand/coach/coach-record@512.webp",
+    "bytes": 24260,
+    "width": 512,
+    "height": 512
+   },
+   {
+    "path": "/brand/coach/coach-thumbs@1024.webp",
+    "bytes": 42540,
+    "width": 1024,
+    "height": 1024
+   },
+   {
+    "path": "/brand/coach/coach-thumbs@512.webp",
+    "bytes": 21460,
+    "width": 512,
+    "height": 512
+   },
+   {
+    "path": "/brand/coach/coach-wave@1024.webp",
+    "bytes": 47884,
+    "width": 1024,
+    "height": 1024
+   },
+   {
+    "path": "/brand/coach/coach-wave@512.webp",
+    "bytes": 23906,
+    "width": 512,
+    "height": 512
+   }
+  ],
+  "demos": [
+   {
+    "path": "/brand/demos/bench-press.webp",
+    "bytes": 28656,
+    "width": 720,
+    "height": 720
+   },
+   {
+    "path": "/brand/demos/bent-row.webp",
+    "bytes": 25150,
+    "width": 720,
+    "height": 720
+   },
+   {
+    "path": "/brand/demos/bicycle.webp",
+    "bytes": 19470,
+    "width": 720,
+    "height": 720
+   },
+   {
+    "path": "/brand/demos/burpee.webp",
+    "bytes": 23196,
+    "width": 720,
+    "height": 720
+   },
+   {
+    "path": "/brand/demos/crunch.mp4",
+    "bytes": 58463
+   },
+   {
+    "path": "/brand/demos/crunch.webm",
+    "bytes": 275947
+   },
+   {
+    "path": "/brand/demos/crunch.webp",
+    "bytes": 17590,
+    "width": 720,
+    "height": 720
+   },
+   {
+    "path": "/brand/demos/glute-bridge.webp",
+    "bytes": 14636,
+    "width": 720,
+    "height": 720
+   },
+   {
+    "path": "/brand/demos/lunge.webp",
+    "bytes": 18626,
+    "width": 720,
+    "height": 720
+   },
+   {
+    "path": "/brand/demos/overhead-press.webp",
+    "bytes": 24136,
+    "width": 720,
+    "height": 720
+   },
+   {
+    "path": "/brand/demos/plank.webp",
+    "bytes": 13200,
+    "width": 720,
+    "height": 720
+   },
+   {
+    "path": "/brand/demos/pullup.webp",
+    "bytes": 19168,
+    "width": 720,
+    "height": 720
+   },
+   {
+    "path": "/brand/demos/pushup.mp4",
+    "bytes": 44908
+   },
+   {
+    "path": "/brand/demos/pushup.webm",
+    "bytes": 187788
+   },
+   {
+    "path": "/brand/demos/pushup.webp",
+    "bytes": 19396,
+    "width": 720,
+    "height": 720
+   },
+   {
+    "path": "/brand/demos/squat.mp4",
+    "bytes": 68982
+   },
+   {
+    "path": "/brand/demos/squat.webm",
+    "bytes": 294377
+   },
+   {
+    "path": "/brand/demos/squat.webp",
+    "bytes": 19114,
+    "width": 720,
+    "height": 720
+   }
+  ],
+  "figure": [
+   {
+    "path": "/brand/figure/figure-cheer.webp",
+    "bytes": 41734,
+    "width": 1024,
+    "height": 1024
+   },
+   {
+    "path": "/brand/figure/figure-crunch.webp",
+    "bytes": 30738,
+    "width": 1024,
+    "height": 1024
+   },
+   {
+    "path": "/brand/figure/figure-empty.webp",
+    "bytes": 39072,
+    "width": 1024,
+    "height": 1024
+   },
+   {
+    "path": "/brand/figure/figure-pushup.webp",
+    "bytes": 32682,
+    "width": 1024,
+    "height": 1024
+   },
+   {
+    "path": "/brand/figure/figure-rest.webp",
+    "bytes": 45428,
+    "width": 1024,
+    "height": 1024
+   },
+   {
+    "path": "/brand/figure/figure-skip.webp",
+    "bytes": 18438,
+    "width": 1024,
+    "height": 1024
+   },
+   {
+    "path": "/brand/figure/figure-squat.webp",
+    "bytes": 31536,
+    "width": 1024,
+    "height": 1024
+   }
+  ],
+  "scene": [
+   {
+    "path": "/brand/scene/gym-wide.webp",
+    "bytes": 14700,
+    "width": 1920,
+    "height": 1080
+   },
+   {
+    "path": "/brand/scene/gym.webp",
+    "bytes": 11488,
+    "width": 1080,
+    "height": 1920
+   }
+  ]
+ }
+}

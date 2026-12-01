@@ -1,8 +1,8 @@
 /**
  * Единая карта ассетов бренда kacharium (`public/brand/`).
  *
- * Файлы рендеров пока не положены. Чтобы заменить плейсхолдер на рендер:
- * положить файл с именем из `public/brand/README.md` и добавить его путь в `BRAND_FILES`.
+ * Чтобы добавить рендер: положить файл с именем из `public/brand/README.md`, вписать его в `public/brand/manifest.json`
+ * и добавить путь в `BRAND_FILES` (тест сверяет список с манифестом и диском).
  * Пока пути нет в списке, функции возвращают `undefined`, а компоненты рисуют SVG-плейсхолдер —
  * без запросов к серверу, без 404 и битых картинок.
  */
@@ -14,8 +14,15 @@ export type DemoKey = "squat" | "pushup" | "plank" | "crunch" | "bicycle" | "lun
 export const COACH_POSES: readonly CoachPose[] = ["flex", "point", "record", "crossed", "wave", "thumbs"];
 export const FIGURE_POSES: readonly FigurePose[] = ["squat", "pushup", "crunch", "rest", "skip", "empty", "cheer"];
 
-/** Положенные файлы. Пример: "/brand/coach/coach-flex@512.webp", "/brand/demos/squat.webm". */
-export const BRAND_FILES: readonly string[] = [];
+/** Положенные файлы — строго как в `public/brand/manifest.json`. Видео есть только у squat, pushup, crunch. */
+export const BRAND_FILES: readonly string[] = [
+  ...(["crossed", "flex", "point", "record", "thumbs", "wave"] as const).flatMap((pose) => [`/brand/coach/coach-${pose}@512.webp`, `/brand/coach/coach-${pose}@1024.webp`]),
+  ...(["squat", "pushup", "crunch", "rest", "skip", "empty", "cheer"] as const).map((pose) => `/brand/figure/figure-${pose}.webp`),
+  ...(["squat", "pushup", "plank", "crunch", "bicycle", "lunge", "glute-bridge", "pullup", "bench-press", "bent-row", "overhead-press", "burpee"] as const).map((key) => `/brand/demos/${key}.webp`),
+  ...(["squat", "pushup", "crunch"] as const).flatMap((key) => [`/brand/demos/${key}.webm`, `/brand/demos/${key}.mp4`]),
+  "/brand/scene/gym.webp",
+  "/brand/scene/gym-wide.webp",
+];
 
 const has = (path: string, files: readonly string[]) => files.includes(path);
 
@@ -84,13 +91,19 @@ export function demoKeyForName(name: string): DemoKey | undefined {
 
 export type ExerciseDemoAsset = { key: DemoKey; webm?: string; mp4?: string; poster?: string };
 
-/** Файлы демо упражнения. `undefined`, если ключа нет или ни одного файла не положено. */
+/** Файлы демо упражнения. Без видео остаётся постер-картинка. `undefined`, если ключа нет или ни одного файла не положено. */
 export function exerciseDemo(name: string, files: readonly string[] = BRAND_FILES): ExerciseDemoAsset | undefined {
   const key = demoKeyForName(name);
   if (!key) return undefined;
   const pick = (ext: string) => (has(`/brand/demos/${key}.${ext}`, files) ? `/brand/demos/${key}.${ext}` : undefined);
   const asset = { key, webm: pick("webm"), mp4: pick("mp4"), poster: pick("webp") };
-  return asset.webm || asset.mp4 ? asset : undefined;
+  return asset.webm || asset.mp4 || asset.poster ? asset : undefined;
+}
+
+/** `srcset` Качария по положенным файлам: «@512 512w, @1024 1024w». */
+export function coachSrcSet(pose: CoachPose, files: readonly string[] = BRAND_FILES): string | undefined {
+  const list = ([512, 1024] as const).filter((scale) => has(`/brand/coach/coach-${pose}@${scale}.webp`, files)).map((scale) => `/brand/coach/coach-${pose}@${scale}.webp ${scale}w`);
+  return list.length ? list.join(", ") : undefined;
 }
 
 const FIGURE_BY_DEMO: Partial<Record<DemoKey, FigurePose>> = {

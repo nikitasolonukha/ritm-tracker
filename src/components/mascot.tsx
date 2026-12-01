@@ -1,7 +1,25 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
-import { coachAsset, exerciseDemo, figureAsset, figurePoseForName, type CoachPose, type FigurePose } from "@/lib/brand-assets";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { coachAsset, coachSrcSet, exerciseDemo, figureAsset, figurePoseForName, type CoachPose, type FigurePose } from "@/lib/brand-assets";
+
+/** `priority` — главное изображение первого экрана: без lazy и с высоким приоритетом. Остальные грузятся лениво. */
+const loadingProps = (priority?: boolean) => priority
+  ? { loading: "eager" as const, fetchPriority: "high" as const }
+  : { loading: "lazy" as const };
+
+function useReducedMotion() {
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (!query) return;
+    const sync = () => setReduced(query.matches);
+    sync();
+    query.addEventListener?.("change", sync);
+    return () => query.removeEventListener?.("change", sync);
+  }, []);
+  return reduced;
+}
 
 /**
  * Персонажи kacharium. Качарий — жёлтый тренер (бренд, рекорды, продажи), Палыч — серый человечек (упражнения).
@@ -9,7 +27,7 @@ import { coachAsset, exerciseDemo, figureAsset, figurePoseForName, type CoachPos
  * поэтому нет ни запросов, ни сдвига вёрстки. Декоративные по умолчанию: `alt=""` и `aria-hidden`.
  */
 
-type MascotProps = { size?: number; label?: string; className?: string };
+type MascotProps = { size?: number; label?: string; className?: string; priority?: boolean };
 
 const a11y = (label?: string) => (label ? { role: "img" as const, "aria-label": label } : { "aria-hidden": true as const });
 
@@ -27,12 +45,13 @@ const COACH_ARMS: Record<CoachPose, ReactNode> = {
 };
 
 /** Качарий: жёлтый лысый качок с сердитыми бровями. Плейсхолдер до рендеров. */
-export function Coach({ pose, size = 180, label, className }: MascotProps & { pose: CoachPose }) {
+export function Coach({ pose, size = 180, label, className, priority }: MascotProps & { pose: CoachPose }) {
   const src = coachAsset(pose, size);
+  const srcSet = coachSrcSet(pose);
   return <Frame kind="coach" pose={pose} size={size} label={label} className={className}>
     {src
       // eslint-disable-next-line @next/next/no-img-element -- ассет фиксированного размера, без оптимизатора
-      ? <img src={src} width={size} height={size} alt="" decoding="async" loading="lazy" />
+      ? <img src={src} srcSet={srcSet} sizes={`${size}px`} width={size} height={size} alt="" decoding="async" {...loadingProps(priority)} />
       : <svg viewBox="0 0 120 120" width={size} height={size} aria-hidden="true" focusable="false">
         {pose === "record" ? <g className="coachPop" stroke="var(--accent)" strokeWidth="4" strokeLinecap="round"><path d="M14 22 L8 16" /><path d="M106 22 L112 16" /><path d="M60 6 L60 0" /></g> : null}
         <path d="M36 64 Q60 54 84 64 L80 104 Q60 112 40 104 Z" fill="var(--accent)" />
@@ -56,14 +75,14 @@ const FIGURE: Record<FigurePose, { head: [number, number]; limbs: string }> = {
   cheer: { head: [60, 28], limbs: "M60 42 L60 74 M60 48 L42 30 L40 16 M60 48 L78 30 L80 16 M60 74 L48 102 M60 74 L72 102" },
 };
 
-export function Figure({ pose, size = 120, label, className }: MascotProps & { pose: FigurePose }) {
+export function Figure({ pose, size = 120, label, className, priority }: MascotProps & { pose: FigurePose }) {
   const src = figureAsset(pose);
   const { head: [hx, hy], limbs } = FIGURE[pose];
   const stroke = Math.max(4, Math.round(8 * (120 / Math.max(size, 60))));
   return <Frame kind="figure" pose={pose} size={size} label={label} className={className}>
     {src
       // eslint-disable-next-line @next/next/no-img-element -- ассет фиксированного размера, без оптимизатора
-      ? <img src={src} width={size} height={size} alt="" decoding="async" loading="lazy" />
+      ? <img src={src} width={size} height={size} alt="" decoding="async" {...loadingProps(priority)} />
       : <svg viewBox="0 0 120 120" width={size} height={size} aria-hidden="true" focusable="false">
         <path d={limbs} fill="none" stroke="var(--figure)" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" />
         {pose === "rest" ? <rect x="66" y="30" width="9" height="16" rx="3" fill="var(--figure-shade)" /> : null}
@@ -77,24 +96,32 @@ export function Figure({ pose, size = 120, label, className }: MascotProps & { p
  * Демо упражнения: петля из карты ассетов → поза Палыча по названию → `fallback` (например, фото тренажёра) → ничего.
  * Видео без звука, грузится только в зоне видимости; при «уменьшить движение» остаётся постер.
  */
-export function ExerciseDemo({ name, size = 160, fallback }: { name: string; size?: number; fallback?: ReactNode }) {
+export function ExerciseDemo({ name, size = 160, fallback, priority }: { name: string; size?: number; fallback?: ReactNode; priority?: boolean }) {
   const demo = exerciseDemo(name);
+  const reduced = useReducedMotion();
+  const playable = Boolean(demo && (demo.webm || demo.mp4) && !reduced);
   const video = useRef<HTMLVideoElement>(null);
+  // Видео начинает грузиться только в зоне видимости (preload="none" + play по IntersectionObserver).
   useEffect(() => {
     const element = video.current;
-    if (!element || typeof IntersectionObserver === "undefined") return;
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) return;
+    if (!playable || !element || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(([entry]) => { if (entry?.isIntersecting) void element.play().catch(() => undefined); else element.pause(); });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [demo?.key]);
-  if (demo) {
+  }, [playable, demo?.key]);
+  if (demo && playable) {
     return <span className="exerciseDemo" style={{ width: size, height: size }} aria-hidden="true">
-      <video ref={video} width={size} height={size} muted playsInline loop preload="none" poster={demo.poster}>
+      <video ref={video} width={size} height={size} muted playsInline loop preload="none" poster={demo.poster} data-demo={demo.key}>
         {demo.webm ? <source src={demo.webm} type="video/webm" /> : null}
         {demo.mp4 ? <source src={demo.mp4} type="video/mp4" /> : null}
       </video>
+    </span>;
+  }
+  // Нет видео или «уменьшить движение»: только постер.
+  if (demo?.poster) {
+    return <span className="exerciseDemo" style={{ width: size, height: size }} aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element -- постер фиксированного размера */}
+      <img src={demo.poster} width={size} height={size} alt="" decoding="async" data-demo={demo.key} {...loadingProps(priority)} />
     </span>;
   }
   const pose = figurePoseForName(name);

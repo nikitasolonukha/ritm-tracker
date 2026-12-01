@@ -363,7 +363,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
       {countdown != null ? <Caption size="lg" className="wkReady">Приготовься</Caption> : null}
       <div className="wkRingWrap">
         <Ring fluid size={300} stroke={12} glow mode={ringMode} value={restRunning ? restSec : doneCount} max={restRunning ? (sessionState.activeTimer?.durationSec || 1) : Math.max(1, groups.length)} ariaLabel={ringAria} label={ringLabel}>
-          {countdown != null ? null : restRunning ? <Figure pose="rest" size={104} /> : <ExerciseDemo name={exercise.name} size={104} fallback={<ExercisePhoto name={exercise.name} size={72} />} />}
+          {countdown != null ? null : restRunning ? <Figure pose="rest" size={104} /> : <ExerciseDemo name={exercise.name} size={104} priority fallback={<ExercisePhoto name={exercise.name} size={72} />} />}
         </Ring>
         {countdown != null ? <button type="button" className="wkSkipCountdown" onClick={() => setCountdown(null)} aria-label="Пропустить отсчёт" /> : null}
         {restRunning ? <Stopwatch size={40} animate className="wkStopwatch" /> : null}

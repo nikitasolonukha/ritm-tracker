@@ -142,8 +142,13 @@ export function Stopwatch({ size = 28, animate, className }: { size?: 20 | 28 | 
  */
 export function GymScene() {
   const src = sceneAsset();
+  const wide = sceneAsset(true);
+  // Портрет для узких экранов, широкий кадр от 900 px. Поверх — градиент из CSS; без файла — окна из CSS.
   return <div className={`gymScene${src ? " hasImage" : ""}`} aria-hidden="true">
-    {/* eslint-disable-next-line @next/next/no-img-element -- фон из карты ассетов, без оптимизатора */}
-    {src ? <img src={src} alt="" decoding="async" loading="lazy" fetchPriority="low" /> : <span className="gymWindows" />}
+    {src ? <picture>
+      {wide && wide !== src ? <source media="(min-width: 900px)" srcSet={wide} /> : null}
+      {/* eslint-disable-next-line @next/next/no-img-element -- фон из карты ассетов, без оптимизатора */}
+      <img src={src} alt="" decoding="async" fetchPriority="low" />
+    </picture> : <span className="gymWindows" />}
   </div>;
 }

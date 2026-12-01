@@ -40,7 +40,7 @@ export default function ExercisePage() {
     {back}
     <PageHeader eyebrow={[entry.muscleGroup, entry.equipment].filter(Boolean).join(" · ") || "Упражнение"} title={entry.name} />
     {/* Шапка: петля-демо из ассетов → фото тренажёра → поза Палыча. Фото здесь важнее позы: оно показывает конкретный тренажёр. */}
-    {exerciseDemo(entry.name) || !machinePhoto(entry.name) ? <div className="exerciseHeroDemo"><ExerciseDemo name={entry.name} size={200} /></div> : <ExerciseHero name={entry.name} />}
+    {exerciseDemo(entry.name) || !machinePhoto(entry.name) ? <div className="exerciseHeroDemo"><ExerciseDemo name={entry.name} size={200} priority /></div> : <ExerciseHero name={entry.name} />}
     {!sessions.length ? <EmptyState icon={Dumbbell} title="Пока нет записанных подходов">Рекорды и график появятся после первой тренировки с этим упражнением.</EmptyState> : <>
       <div className="summaryMetrics">
         <StatTile value={records.heaviest ? `${kg(records.heaviest.weightKg)} кг` : "—"} label="макс. вес" />

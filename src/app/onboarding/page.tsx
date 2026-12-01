@@ -44,7 +44,7 @@ export default function OnboardingPage() {
   return <main className="shell appPage onboarding">
     <p className="muted onboardingStep" aria-live="polite">Шаг {step + 1} из 5</p>
     {step === 0 && <section className="onboardingCard">
-      <Coach pose="wave" size={240} />
+      <Coach pose="wave" size={240} priority />
       <Caption as="h1" size="lg" text="Привет, это *Ритм*. Программы из тгк kacharium теперь с таймером" />
     </section>}
     {step === 1 && <section className="onboardingCard">

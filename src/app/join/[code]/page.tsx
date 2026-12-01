@@ -22,7 +22,7 @@ export default function JoinPage({ params }: { params: Promise<{ code: string }>
   }, [params]);
   const next = encodeURIComponent("/onboarding");
   return <main className="shell joinPage hasScene">
-    <Coach pose="point" size={200} />
+    <Coach pose="point" size={200} priority />
     <Caption as="h1" size="lg" text="Ритм для *Качариума*" />
     {code === undefined ? <p className="muted">Открываю приглашение…</p>
       : code ? <p>Промокод <b className="joinCode">{code}</b> сохранён. Он применится после входа: 7 дней Pro бесплатно, без оплаты.</p>

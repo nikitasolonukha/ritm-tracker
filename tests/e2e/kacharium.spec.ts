@@ -604,3 +604,43 @@ test.describe("pro copy", () => {
     await expect(page.locator(".paywall")).not.toContainText("тгк");
   });
 });
+
+for (const width of [360, 390]) {
+  test.describe(`cosmetics ${width}`, () => {
+    test.use({ viewport: { width, height: 780 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
+    test(`rest bar keeps set rows visible, side hint has no hanging «·», start-anyway fits one line at ${width}px`, async ({ page }, info) => {
+      test.skip(info.project.name !== "chromium", "вьюпорты задаются здесь");
+      test.setTimeout(120_000);
+      await seed(page, { demoNames: true });
+      await startWorkout(page);
+      await page.getByRole("button", { name: "Пропустить отсчёт" }).click();
+      await recordSet(page);
+      await expect(page.locator(".wkRestControls")).toBeVisible();
+      // Текущая строка таблицы подходов — у самого нижнего края над главной кнопкой.
+      await page.evaluate(() => {
+        const row = document.querySelector("tr.current")!;
+        const bar = document.querySelector(".wkBottom")!.getBoundingClientRect().top;
+        window.scrollBy(0, row.getBoundingClientRect().bottom - bar + 4);
+      });
+      await expect(page.locator(".restDock.shown")).toBeVisible();
+      await page.waitForTimeout(900);
+      const overlap = await page.evaluate(() => Math.round(document.querySelector("tr.current")!.getBoundingClientRect().bottom - document.querySelector(".restDock")!.getBoundingClientRect().top));
+      expect(overlap, "плашка не закрывает текущую строку").toBeLessThanOrEqual(0);
+      await page.screenshot({ path: `${SHOTS}/${width}/42-rest-dock-rows.png` });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await finishEarly(page);
+      await expect(page.locator(".summaryMetrics")).toBeVisible();
+      const hint = page.locator(".xraySide").first();
+      await expect(hint).toHaveCSS("white-space", "nowrap");
+      const glued = await hint.evaluate((node) => (node.textContent ?? "").startsWith(" ·"));
+      expect(glued, "перед «·» неразрывный пробел").toBe(true);
+      await page.goto("/today");
+      await page.getByRole("button", { name: /Начать тренировку/ }).click();
+      const anyway = page.getByRole("button", { name: "Всё равно начать" });
+      await expect(anyway).toBeVisible();
+      const lines = await anyway.evaluate((node) => { const range = document.createRange(); range.selectNodeContents(node); return new Set(Array.from(range.getClientRects()).map((rect) => Math.round(rect.top))).size; });
+      expect(lines, "«Всё равно начать» в одну строку").toBe(1);
+      await page.screenshot({ path: `${SHOTS}/${width}/43-start-anyway.png` });
+    });
+  });
+}

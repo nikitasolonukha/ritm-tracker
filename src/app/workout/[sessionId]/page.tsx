@@ -147,6 +147,16 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
     observer.observe(ringNode);
     return () => observer.disconnect();
   }, [ringNode]);
+  // Плашка выехала — сдвигаем страницу на её высоту: строки, которые были у нижнего края, остаются над плашкой.
+  const docking = useRef(false);
+  const dockedNow = Boolean(dockNode) && !ringVisible;
+  useEffect(() => {
+    if (!dockedNow) { docking.current = false; return; }
+    if (docking.current || !dockHeight) return;
+    docking.current = true;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    window.requestAnimationFrame(() => window.scrollBy({ top: dockHeight, behavior: reduced ? "auto" : "smooth" }));
+  }, [dockedNow, dockHeight]);
   useEffect(() => {
     if (!dockNode || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => setDockHeight(dockNode.offsetHeight));

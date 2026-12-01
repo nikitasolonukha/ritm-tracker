@@ -554,6 +554,7 @@ h1.caption, h2.caption { text-wrap: balance; }
 @media (prefers-reduced-motion: reduce) { .xrayPart { transition: none; } }
 .xrayList > li.selected .xrayRow { box-shadow: inset 0 0 0 2px var(--accent); }
 .xrayName small { color: var(--muted); font-size: var(--fs-xs); font-weight: 500; }
+.xraySide { white-space: nowrap; }
 .xrayStat { display: grid; gap: 4px; justify-items: start; }
 .xrayStatLabel { color: var(--muted); font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; }
 .xrayTrack { position: relative; display: block; width: 100%; height: 6px; overflow: hidden; border-radius: 999px; background: var(--surface-3); }

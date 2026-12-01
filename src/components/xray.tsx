@@ -66,7 +66,7 @@ export function XRay({ rows, compact, title = XRAY_PHRASES.title }: { rows: Xray
     <ul className="xrayList" ref={list}>
       {visible.map((row) => <li key={row.group} data-group={row.group} className={`${row.spike ? "spike" : ""}${selected === row.group ? " selected" : ""}`.trim() || undefined}>
         <button type="button" className="xrayRow" aria-expanded={!compact ? selected === row.group : undefined} disabled={compact} onClick={() => select(row.group)}>
-          <span className="xrayName">{row.label}{compact && sideHint(row.group) ? <small> · {sideHint(row.group)}</small> : null}</span>
+          <span className="xrayName">{row.label}{compact && sideHint(row.group) ? <small className="xraySide">{"\u00a0· "}{sideHint(row.group)}</small> : null}</span>
           <span className="xrayMeta">{row.sets > 0 ? `${XRAY_PHRASES.sets(row.sets)} · ${XRAY_PHRASES.amount(row.volumeKg, row.reps)}` : "за неделю нет"}</span>
           {row.daysSince != null ? <span className="xrayStat days"><span className="xrayStatLabel">{XRAY_PHRASES.days(row.daysSince)}</span><span className="xrayTrack"><i style={{ width: `${Math.max(6, 100 - Math.min(100, row.daysSince * 100 / 14))}%` }} /></span></span> : null}
           {!compact && row.percentOfAverage != null ? <span className={`xrayStat load${row.spike ? " spike" : ""}`}><span className="xrayStatLabel">{XRAY_PHRASES.load(row.percentOfAverage)}</span><span className="xrayTrack"><i style={{ width: `${Math.min(100, row.percentOfAverage / 2)}%` }} /></span></span> : null}

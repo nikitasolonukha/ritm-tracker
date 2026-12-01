@@ -15,12 +15,13 @@ function choicesFrom(children: ReactNode): Choice[] {
   return choices;
 }
 
-export function AppSelect({ value, onChange, children }: { value: string | number; onChange: (value: string) => void; children: ReactNode }) {
+export function AppSelect({ value, onChange, children, name }: { value: string | number; onChange: (value: string) => void; children: ReactNode; name?: string }) {
   const selected = String(value);
   const [desktop, setDesktop] = useState(false);
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const listId = useId();
+  const selectId = useId();
   const choices = choicesFrom(children);
   const current = choices.find((choice) => choice.value === selected) ?? choices[0];
 
@@ -42,7 +43,7 @@ export function AppSelect({ value, onChange, children }: { value: string | numbe
   }, [open]);
 
   return <div className={`appSelect${desktop ? " desktop" : ""}`} ref={root}>
-    <select value={selected} aria-hidden={desktop || undefined} tabIndex={desktop ? -1 : undefined} onChange={(event) => onChange(event.target.value)}>{children}</select>
+    <select id={selectId} name={name ?? selectId} value={selected} aria-hidden={desktop || undefined} tabIndex={desktop ? -1 : undefined} onChange={(event) => onChange(event.target.value)}>{children}</select>
     {desktop && <button type="button" className="appSelectButton" aria-haspopup="listbox" aria-expanded={open} aria-controls={listId} onClick={() => setOpen((shown) => !shown)}><span>{current?.label}</span><ChevronDown size={18} /></button>}
     {desktop && open && <ul className="appSelectMenu" id={listId} role="listbox">{choices.map((choice) => <li key={`${choice.value}:${choice.label}`} role="presentation"><button type="button" role="option" aria-selected={choice.value === selected} disabled={choice.disabled} onClick={() => { onChange(choice.value); setOpen(false); }}>{choice.label}</button></li>)}</ul>}
   </div>;

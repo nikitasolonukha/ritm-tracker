@@ -875,3 +875,43 @@ test.describe("adaptive layout", () => {
     });
   }
 });
+
+test.describe("form fields", () => {
+  test("every form field on every screen has an id or name and a label", async ({ page }, info) => {
+    test.skip(info.project.name !== "chromium", "разметка одинакова во всех движках");
+    test.setTimeout(120_000);
+    const problems: string[] = [];
+    const audit = async (where: string) => {
+      const found = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLInputElement>("input, select, textarea")).filter((field) => field.type !== "hidden").flatMap((field) => {
+        const label = Boolean(field.labels?.length) || field.hasAttribute("aria-label") || field.hasAttribute("aria-labelledby");
+        const out: string[] = [];
+        if (!field.id && !field.name) out.push(`${field.tagName.toLowerCase()} без id/name (${field.placeholder || field.getAttribute("aria-label") || field.closest("label")?.textContent?.slice(0, 30) || "?"})`);
+        if (!label) out.push(`${field.tagName.toLowerCase()} без подписи (${field.name || field.id})`);
+        return out;
+      }));
+      for (const item of found) problems.push(`${where}: ${item}`);
+    };
+    await page.goto("/onboarding");
+    for (let step = 1; step <= 5; step += 1) { await audit(`онбординг ${step}`); if (step < 5) await page.getByRole("button", { name: "Дальше" }).click(); }
+    await page.goto("/onboarding");
+    await page.getByRole("button", { name: "Пропустить" }).click();
+    await expect(page).toHaveURL(/\/today$/);
+    for (const route of ["/today", "/workouts", "/progress", "/journal", "/journal/import", "/calendar", "/exercises", "/settings", "/pro", "/login", "/register"]) {
+      await page.goto(route);
+      await page.waitForTimeout(400);
+      await audit(route);
+    }
+    for (const tab of ["Программа", "Telegram", "Данные"]) {
+      await page.goto("/settings");
+      await page.getByRole("tab", { name: tab, exact: true }).click();
+      await page.locator("details summary").first().click({ timeout: 2000 }).catch(() => undefined);
+      await audit(`/settings · ${tab}`);
+    }
+    await startWorkout(page);
+    await audit("плеер");
+    await page.getByRole("button", { name: "Меню тренировки" }).click();
+    await page.getByRole("button", { name: /^Добавить упражнение/ }).click();
+    await audit("плеер · добавить упражнение");
+    expect(problems).toEqual([]);
+  });
+});

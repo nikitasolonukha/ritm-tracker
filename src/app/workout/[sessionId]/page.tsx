@@ -39,7 +39,7 @@ function WeightField({ weight, unit, suffix, weightEditing, weightText, onWeight
     <span className="wkFieldName">{title}</span>
     <Stepper minusLabel={`Уменьшить вес${suffix}`} plusLabel={`Увеличить вес${suffix}`} minusDisabled={(weight ?? 0) <= 0} onMinus={() => onWeightStep(-WEIGHT_STEP)} onPlus={() => onWeightStep(WEIGHT_STEP)}>
       {weightEditing
-        ? <input autoFocus aria-label={`Вес${suffix}`} inputMode="decimal" value={weightText} onChange={(event) => onWeightText(event.target.value)} onBlur={onWeightCommit} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} />
+        ? <input name="set-weight" autoFocus aria-label={`Вес${suffix}`} inputMode="decimal" value={weightText} onChange={(event) => onWeightText(event.target.value)} onBlur={onWeightCommit} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} />
         : <button type="button" className="stepperValueBtn" aria-label={`Ввести вес${suffix} числом`} onClick={onWeightStartEdit}><strong>{kgText(weight)}</strong></button>}
       <small>{unit}</small>
     </Stepper>
@@ -52,7 +52,7 @@ function RepsField({ set, label, reps, onRepsText, onRepsStep, title = "Повт
     <span className="wkFieldName">{title}</span>
     <div className="repsControl">
       <Stepper minusLabel={`Уменьшить повторы${sideSuffix(label)}`} plusLabel={`Увеличить повторы${sideSuffix(label)}`} minusDisabled={repsNumber <= 1} plusDisabled={repsNumber >= 100} onMinus={() => onRepsStep(-1)} onPlus={() => onRepsStep(1)}>
-        <input autoComplete="off" aria-label={`Фактические повторы${sideSuffix(label)}`} inputMode="numeric" value={reps} placeholder={`${set.reps ?? "—"}`} onChange={(event) => onRepsText(event.target.value)} />
+        <input name="set-reps" autoComplete="off" aria-label={`Фактические повторы${sideSuffix(label)}`} inputMode="numeric" value={reps} placeholder={`${set.reps ?? "—"}`} onChange={(event) => onRepsText(event.target.value)} />
         <small>план: {set.reps ?? "не задан"}</small>
       </Stepper>
     </div>
@@ -512,7 +512,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
     </Sheet>
     <Sheet open={noteOpen} onClose={() => setNoteOpen(false)} title="Заметка к упражнению">
       <p>Что запомнить про это упражнение сегодня. Видна в журнале и подсказкой в следующий раз.</p>
-      <textarea className="settingsField" aria-label="Заметка к упражнению" rows={4} maxLength={500} placeholder="Например: болело плечо, снизил вес" value={noteText} onChange={(event) => setNoteText(event.target.value)} />
+      <textarea name="exercise-note" className="settingsField" aria-label="Заметка к упражнению" rows={4} maxLength={500} placeholder="Например: болело плечо, снизил вес" value={noteText} onChange={(event) => setNoteText(event.target.value)} />
       <div className="sheetActions two">
         <Button onClick={() => setNoteOpen(false)}>Отмена</Button>
         <Button variant="primary" onClick={() => { update((previousState) => setExerciseNote(previousState as SessionTrackerState, session.id, exercise.id, noteText)); setNoteOpen(false); }}>Сохранить</Button>
@@ -520,7 +520,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
     </Sheet>
     <Sheet open={settingsOpen} onClose={() => setSettingsOpen(false)} title="Настройки тренажёра">
       <p>Сиденье, спинка, упор: запишите один раз, и в следующий раз они будут на экране. Сохраняется в программе.</p>
-      <input className="settingsField" aria-label="Настройки тренажёра" maxLength={200} placeholder="Например: сиденье 4, спинка 2" value={settingsText} onChange={(event) => setSettingsText(event.target.value)} />
+      <input name="machine-settings" className="settingsField" aria-label="Настройки тренажёра" maxLength={200} placeholder="Например: сиденье 4, спинка 2" value={settingsText} onChange={(event) => setSettingsText(event.target.value)} />
       <div className="sheetActions two">
         <Button onClick={() => setSettingsOpen(false)}>Отмена</Button>
         <Button variant="primary" onClick={() => { update((previousState) => setExerciseSettings(previousState as SessionTrackerState, session.id, exercise.id, settingsText)); setSettingsOpen(false); }}>Сохранить</Button>

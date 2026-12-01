@@ -28,12 +28,12 @@ function parseDraft(draft: SetDraft): Pick<ExerciseSet, "weightKg" | "reps" | "w
 function SetFields({ draft, change }: { draft: SetDraft; change: (patch: Partial<SetDraft>) => void }) {
   return <>
     <div className="setPart">
-      <label>Фактический вес, кг<input type="text" inputMode="decimal" autoComplete="off" maxLength={20} value={draft.weight} onChange={(event) => change({ weight: event.target.value })} /></label>
-      <label>Фактические повторы<input type="text" inputMode="numeric" autoComplete="off" maxLength={4} value={draft.reps} onChange={(event) => change({ reps: event.target.value })} /></label>
+      <label>Фактический вес, кг<input name="set-weight" type="text" inputMode="decimal" autoComplete="off" maxLength={20} value={draft.weight} onChange={(event) => change({ weight: event.target.value })} /></label>
+      <label>Фактические повторы<input name="set-reps" type="text" inputMode="numeric" autoComplete="off" maxLength={4} value={draft.reps} onChange={(event) => change({ reps: event.target.value })} /></label>
       <label>Учёт веса<AppSelect value={draft.mode} onChange={(value) => change({ mode: value as SetDraft["mode"] })}><option value="">Неизвестно</option><option value="total">Общий вес</option><option value="per-hand">На сторону / одна гантель</option></AppSelect></label>
     </div>
-    <label className="checkLabel"><input type="checkbox" checked={draft.completed} onChange={(event) => change({ completed: event.target.checked })} />Подход выполнен</label>
-    <label>Заметка<input maxLength={4000} value={draft.note} onChange={(event) => change({ note: event.target.value })} /></label>
+    <label className="checkLabel"><input name="set-completed" type="checkbox" checked={draft.completed} onChange={(event) => change({ completed: event.target.checked })} />Подход выполнен</label>
+    <label>Заметка<input name="set-note" maxLength={4000} value={draft.note} onChange={(event) => change({ note: event.target.value })} /></label>
   </>;
 }
 
@@ -198,7 +198,7 @@ export default function JournalWorkoutPage({ params }: { params: Promise<{ sessi
     </Sheet>
     <Sheet open={Boolean(addition)} onClose={() => setAddition(undefined)} title={addition ? (addition.newExercise ? "Новое упражнение в истории" : `Подход: ${workout.exercises.find((e) => e.id === addition.exerciseId)?.name ?? ""}`) : undefined}>
       {addition && <form ref={additionForm} className="historySet sheetForm" onSubmit={saveAddition} aria-label="Добавление записи в историю">
-        {addition.newExercise && <label>Название упражнения<input maxLength={200} value={addition.name} onChange={(event) => setAddition((previous) => previous ? { ...previous, name: event.target.value } : undefined)} /></label>}
+        {addition.newExercise && <label>Название упражнения<input name="exercise-name" maxLength={200} value={addition.name} onChange={(event) => setAddition((previous) => previous ? { ...previous, name: event.target.value } : undefined)} /></label>}
         <SetFields draft={addition.draft} change={(patch) => setAddition((previous) => previous ? { ...previous, draft: { ...previous.draft, ...patch } } : undefined)} />
         {message && problem(message) ? <p className="wkError" role="alert">{message}</p> : null}
         <div className="sheetActions"><Button type="submit" variant="primary" size="lg" icon={Save}>Добавить запись</Button></div>

@@ -35,7 +35,7 @@ export function AddExerciseSheet({ open, onClose, state, onAdd }: { open: boolea
   };
 
   return <Sheet open={open} onClose={onClose} title="Добавить упражнение">
-    <label className="searchField"><Search size={18} /><input type="search" placeholder="Найти или назвать новое" aria-label="Название упражнения" maxLength={80} value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+    <label className="searchField"><Search size={18} /><input name="exercise-query" type="search" placeholder="Найти или назвать новое" aria-label="Название упражнения" maxLength={80} value={query} onChange={(event) => setQuery(event.target.value)} /></label>
     <div className="chipRow"><Chip pressed={paired} onClick={() => setPaired((value) => !value)}>Правая и левая отдельно</Chip></div>
     <ul className="menuList" aria-label="Упражнения">
       {key && !exact ? <li><button type="button" className="menuItem" onClick={() => choose(query.trim().replace(/\s+/g, " "))}><Plus size={20} /><span>Добавить «{query.trim()}»<small>Новое упражнение только в этой тренировке</small></span></button></li> : null}

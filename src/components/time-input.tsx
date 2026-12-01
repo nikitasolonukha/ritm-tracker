@@ -1,16 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { maskTime } from "@/lib/time24";
 
 /**
  * Поле времени ЧЧ:ММ (24 часа) вместо нативного type=time, который в части браузеров показывает AM/PM.
  * Значение уходит наружу, только когда введено полностью; при уходе из поля с ошибкой возвращается прежнее.
  */
-export function TimeInput({ value, onChange, className, "aria-label": ariaLabel }: { value: string; onChange: (value: string) => void; className?: string; "aria-label"?: string }) {
+export function TimeInput({ value, onChange, className, "aria-label": ariaLabel, id, name = "time" }: { value: string; onChange: (value: string) => void; className?: string; "aria-label"?: string; id?: string; name?: string }) {
+  const autoId = useId();
   const [text, setText] = useState(value);
   useEffect(() => { setText(value); }, [value]);
   return <input
+    id={id ?? autoId}
+    name={name}
     type="text"
     inputMode="numeric"
     autoComplete="off"

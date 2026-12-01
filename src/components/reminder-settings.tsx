@@ -35,7 +35,7 @@ export function ReminderSettings() {
       <li className="ready">
         <div className="reminderTop">
           <label className="reminderToggle">
-            <input type="checkbox" aria-label="Недельная сводка в Telegram" checked={state.weeklyDigest !== false} onChange={(event) => update((previous) => ({ ...previous, weeklyDigest: event.target.checked }))} />
+            <input name="weekly-digest" type="checkbox" aria-label="Недельная сводка в Telegram" checked={state.weeklyDigest !== false} onChange={(event) => update((previous) => ({ ...previous, weeklyDigest: event.target.checked }))} />
             <span><strong>Недельная сводка</strong><small>{state.weeklyDigest !== false ? "по воскресеньям после 21:00: тренировки, привычки, сон" : "выключено"}</small></span>
           </label>
         </div>
@@ -54,7 +54,7 @@ export function ReminderSettings() {
         return <li key={habit.id} className={`${status}${enabled ? " open" : ""}`}>
           <div className="reminderTop">
             <label className="reminderToggle">
-              <input type="checkbox" aria-label={`Напоминание: ${habit.title}`} checked={enabled} onChange={(event) => edit(habit.id, { reminderEnabled: event.target.checked })} />
+              <input name="habit-reminder" type="checkbox" aria-label={`Напоминание: ${habit.title}`} checked={enabled} onChange={(event) => edit(habit.id, { reminderEnabled: event.target.checked })} />
               <span><strong>{habit.title}</strong>{summary ? <small>{summary}</small> : <small className="warn">нужно время</small>}</span>
             </label>
           </div>

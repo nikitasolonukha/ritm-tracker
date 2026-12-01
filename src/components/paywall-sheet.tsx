@@ -52,7 +52,7 @@ export function PaywallPanel({ reason, onDone }: { reason?: string; onDone?: () 
       {!active ? <Button variant="primary" size="lg" block disabled={busy} onClick={() => void trial()}>7 дней бесплатно</Button> : null}
     </> : <p className="paywallSoon">Подписка — <b>скоро</b>. Промокод из чата можно сохранить уже сейчас.</p>}
     <label className="fieldLabel">Промокод из чата kacharium
-      <span className="paywallCode"><input value={code} maxLength={16} autoCapitalize="characters" autoComplete="off" placeholder="KACH01" onChange={(event) => setCode(event.target.value)} /><Button disabled={busy || !code.trim()} onClick={() => void applyCode()}>Применить</Button></span>
+      <span className="paywallCode"><input name="promo-code" value={code} maxLength={16} autoCapitalize="characters" autoComplete="off" placeholder="KACH01" onChange={(event) => setCode(event.target.value)} /><Button disabled={busy || !code.trim()} onClick={() => void applyCode()}>Применить</Button></span>
     </label>
     {message ? <p className="muted" role="status">{message}</p> : null}
     <p className="paywallLegal">Без автосписаний: оплата ещё не подключена. Условия — в <Link href="/legal/offer">оферте</Link> (документ готовится).</p>

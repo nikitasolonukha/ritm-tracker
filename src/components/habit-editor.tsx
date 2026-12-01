@@ -38,7 +38,7 @@ export function HabitEditor({ habit }: { habit: Habit }) {
         <h3>Когда</h3>
         <fieldset className="weekdayPicker">
           <legend>Дни</legend>
-          {days.map(([day, label]) => <label key={day} className="dayChip"><input type="checkbox" checked={!habit.daysOfWeek?.length || habit.daysOfWeek.includes(day)} onChange={(event) => { const selected = habit.daysOfWeek?.length ? habit.daysOfWeek : days.map(([d]) => d); const next = event.target.checked ? [...selected, day] : selected.filter((d) => d !== day); if (next.length) edit({ daysOfWeek: [...new Set(next)] }); }} /><span>{label}</span></label>)}
+          {days.map(([day, label]) => <label key={day} className="dayChip"><input name="habit-day" type="checkbox" checked={!habit.daysOfWeek?.length || habit.daysOfWeek.includes(day)} onChange={(event) => { const selected = habit.daysOfWeek?.length ? habit.daysOfWeek : days.map(([d]) => d); const next = event.target.checked ? [...selected, day] : selected.filter((d) => d !== day); if (next.length) edit({ daysOfWeek: [...new Set(next)] }); }} /><span>{label}</span></label>)}
         </fieldset>
         <label>Когда<AppSelect value={habit.afterHabitId ? "event" : "time"} onChange={(value) => edit(value === "time" ? { afterHabitId: undefined } : { afterHabitId: anchors[0]?.id })}><option value="time">В определённое время</option><option value="event" disabled={!anchors.length}>После другого действия</option></AppSelect></label>
         {habit.afterHabitId
@@ -51,7 +51,7 @@ export function HabitEditor({ habit }: { habit: Habit }) {
       </section>
       <section className="editorGroup">
         <h3>Напоминание</h3>
-        <label className="checkLabel switchLabel"><input type="checkbox" checked={habit.reminderEnabled ?? false} onChange={(event) => edit({ reminderEnabled: event.target.checked })} /> Напоминать в Telegram</label>
+        <label className="checkLabel switchLabel"><input name="habit-reminder" type="checkbox" checked={habit.reminderEnabled ?? false} onChange={(event) => edit({ reminderEnabled: event.target.checked })} /> Напоминать в Telegram</label>
         {reminderStatus(habit) === "needs-time" && <p className="fieldError" role="status">Укажите время выше или привяжите к другому действию, иначе напоминание не придёт.</p>}
         {habit.type === "workout" && <p className="fieldHint muted">Эта привычка не стоит в списке отметок. На экране «Сегодня» она открывает тренировки. В недельную цель попадают только записанные подходы.</p>}
       </section>

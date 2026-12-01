@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from "react";
 import { Caption, Segmented } from "@/components/ds";
 import { BODY_MAP, BODY_VIEWBOX, groupsOnSide, type BodySide } from "@/lib/body-map";
+import { roundedPath } from "@/lib/body-shape";
 import { XRAY_PHRASES, type MuscleGroup, type XrayGroup } from "@/lib/xray";
 
 /**
@@ -26,7 +27,8 @@ function Body({ side, rows, selected, onSelect, titleId }: { side: BodySide; row
       return <g key={`${side}-${index}`} data-group={shape.group ?? undefined} onClick={tappable ? () => onSelect!(shape.group!) : undefined} className={tappable ? "xrayTap" : undefined}>
         {/* Невидимая широкая обводка расширяет зону нажатия маленьких мышц. */}
         {tappable ? <polygon points={shape.points} className="xrayHit" /> : null}
-        <polygon points={shape.points} className={className} style={active ? { fillOpacity: 0.45 + 0.55 * (row?.intensity ?? 0) } : undefined} />
+        {/* Скруглённые углы: одна и та же карта в Прогрессе, итоге и на странице упражнения. */}
+        <path d={roundedPath(shape.points)} className={className} style={active ? { fillOpacity: 0.45 + 0.55 * (row?.intensity ?? 0) } : undefined} />
       </g>;
     })}
   </svg>;

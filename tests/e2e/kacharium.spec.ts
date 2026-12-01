@@ -581,3 +581,18 @@ for (const width of [360, 390]) {
     });
   });
 }
+
+test.describe("x-ray shapes", () => {
+  test("Progress draws the anatomical map with rounded muscle outlines, not raw polygons", async ({ page }) => {
+    await seed(page, { history: true, demoNames: true });
+    await page.goto("/progress");
+    const xray = page.locator(".xray").first();
+    await expect(xray).toBeVisible();
+    expect(await xray.locator("polygon.xrayPart").count()).toBe(0);
+    const paths = await xray.locator("path.xrayPart").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("d") ?? ""));
+    expect(paths.length).toBeGreaterThan(20);
+    expect(paths.every((d) => d.includes("Q"))).toBe(true);
+    fs.mkdirSync(`${SHOTS}/${vpName(page)}`, { recursive: true });
+    await xray.screenshot({ path: `${SHOTS}/${vpName(page)}/62-progress-xray-rounded.png` });
+  });
+});

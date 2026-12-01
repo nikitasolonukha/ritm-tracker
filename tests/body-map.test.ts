@@ -33,3 +33,14 @@ test("left and right sides come in pairs", () => {
     for (const [part, count] of counts) assert.equal(count % 2, 0, `${side} ${part}`);
   }
 });
+
+test("muscle outlines are drawn with rounded corners that stay inside the source polygon", async () => {
+  const { roundedPath } = await import("../src/lib/body-shape.ts");
+  const d = roundedPath("0,0 10,0 10,10 0,10");
+  assert.match(d, /^M/);
+  assert.equal((d.match(/Q/g) ?? []).length, 4);
+  assert.match(d, /Z$/);
+  const numbers = (d.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
+  assert.ok(numbers.every((value) => value >= 0 && value <= 10));
+  for (const shape of BODY_MAP.front) assert.ok(roundedPath(shape.points).length > 0, shape.part);
+});

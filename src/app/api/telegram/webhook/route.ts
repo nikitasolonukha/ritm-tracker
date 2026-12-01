@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { hashTelegramLinkToken, parseTelegramHabitCallback, parseTelegramRestCallback, validateTelegramUpdate, verifyTelegramSecret, type TelegramUpdate } from "@/lib/telegram";
+import { hashTelegramLinkToken, parseKachStart, parseTelegramHabitCallback, parseTelegramRestCallback, validateTelegramUpdate, verifyTelegramSecret, type TelegramUpdate } from "@/lib/telegram";
 import { boundedServerFetch } from "@/lib/server-fetch";
 
 export const runtime = "nodejs";
@@ -123,6 +123,24 @@ export async function POST(request: NextRequest) {
     if (!senderId || senderId !== message.chat?.id || senderId <= 0) {
       if (!await finishUpdate("processed")) return NextResponse.json({ error: "storage_unavailable" }, { status: 503 });
       return NextResponse.json({ accepted: true, linked: false });
+    }
+    // Ссылка из канала kacharium: отвечаем ссылкой на приложение с промокодом. Привязку Telegram не трогаем.
+    const kachCode = parseKachStart(message.text);
+    if (kachCode) {
+      const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/+$/, "");
+      let delivered = false;
+      if (appUrl) {
+        try {
+          const response = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+            signal: AbortSignal.timeout(8000), method: "POST", headers: { "content-type": "application/json" },
+            body: JSON.stringify({ chat_id: senderId, text: `Ритм — тренировки из тгк kacharium с таймером. Промокод ${kachCode} применится после входа: ${appUrl}/join/${kachCode}` }),
+          });
+          const body = await response.json();
+          delivered = response.ok && body.ok === true;
+        } catch { /* ответ не дошёл: пользователь может нажать ссылку в канале ещё раз */ }
+      }
+      if (!await finishUpdate("processed")) return NextResponse.json({ error: "storage_unavailable" }, { status: 503 });
+      return NextResponse.json({ accepted: true, promo: true, confirmation: delivered ? "sent" : "unknown" });
     }
     const rawToken = message.text!.slice(7).trim();
     const { data: linked, error } = await admin.rpc("confirm_telegram_link", {

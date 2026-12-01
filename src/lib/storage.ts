@@ -20,6 +20,10 @@ export type TrackerState = {
   weeklyDigest?: boolean;
   /** Замороженные дни серии (YYYY-MM-DD, Europe/Moscow): не обрывают серию. Не больше одного в ISO-неделю. */
   streakFreezes?: string[];
+  /** Когда пройден онбординг (ISO). Нет поля — онбординг ещё не показан. */
+  onboardedAt?: string;
+  /** Цель из онбординга: только подпись, ни на что медицинское не влияет. */
+  goal?: "strength" | "shape" | "habits";
   workoutCommands?: WorkoutCommand[];
   activeTimer: RestTimer | null;
   observations: Array<{

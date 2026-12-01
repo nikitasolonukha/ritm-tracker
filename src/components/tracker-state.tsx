@@ -231,7 +231,7 @@ function useTrackerStateInternal(demoMode: boolean): TrackerStore {
 
   useEffect(() => {
     alive.current = true;
-    if (["/login", "/register", "/update-password"].includes(window.location.pathname)) return;
+    if (["/login", "/register", "/update-password"].includes(window.location.pathname) || /^\/(join|legal)\//.test(window.location.pathname)) return;
     async function initialize() {
       let id: string | undefined;
       if (demoMode) id = "demo";

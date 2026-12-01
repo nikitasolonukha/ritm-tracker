@@ -6,7 +6,12 @@ export async function middleware(request: NextRequest) {
   const isLogin = request.nextUrl.pathname === "/login";
   const isRegister = request.nextUrl.pathname === "/register";
   const isPasswordRecovery = request.nextUrl.pathname === "/update-password";
-  const isServerEndpoint = ["/api/telegram/webhook", "/api/telegram/worker", "/api/auth/register"].includes(request.nextUrl.pathname);
+  const isServerEndpoint = ["/api/telegram/webhook", "/api/telegram/worker", "/api/auth/register", "/api/billing/webhook"].includes(request.nextUrl.pathname);
+  // Воронка Качариума: приглашение и оферта открываются без входа.
+  const isPublicPage = /^\/(join\/[^/]{1,64}|legal\/offer)$/.test(request.nextUrl.pathname);
+  const promo = request.nextUrl.pathname === "/" ? request.nextUrl.searchParams.get("promo")?.trim().toUpperCase() : undefined;
+  if (promo && /^[A-Z0-9]{4,16}$/.test(promo)) return NextResponse.redirect(new URL(`/join/${promo}`, request.url));
+  if (isPublicPage) { const open = NextResponse.next(); open.headers.set("Cache-Control", "private, no-store"); return open; }
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   const demoMode = process.env.RITM_DEMO_MODE === "1" && process.env.VERCEL !== "1";

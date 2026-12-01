@@ -213,6 +213,7 @@ export default function SettingsPage() {
       </div>
       <span className="accountVersion">v{process.env.NEXT_PUBLIC_APP_VERSION}</span>
     </section>
+    <a className="card card-pad linkRow" href="/pro"><span><strong>Ритм Pro</strong><small>Промокод из чата kacharium, пробные 7 дней, программы канала</small></span></a>
     {legacyState && <section className="panel migrationNotice"><p className="eyebrow">На этом телефоне</p><h2>Есть записи до входа в аккаунт</h2><p>Это привычки, тренировки и отметки, которые остались в памяти телефона. Их можно скопировать сюда: то, что уже есть в аккаунте, не сотрётся. Незавершённая тренировка из старой копии текущую не заменит.</p><div className="settingsActions"><button className="primary" onClick={importLegacy}>Перенести в этот аккаунт</button><button className="secondary" type="button" onClick={dismissLegacy}>Не переносить</button></div></section>}
     <div className="settingsTabs" role="tablist" aria-label="Раздел настроек">{([["habits", "Привычки"], ["program", "Программа"], ["telegram", "Telegram"], ["data", "Данные"]] as const).map(([id, label]) => <button key={id} role="tab" aria-selected={section === id} onClick={() => setSection(id)}>{label}</button>)}</div>
     {section === "telegram" && <><TelegramSettings /><ReminderSettings /></>}

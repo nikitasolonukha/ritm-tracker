@@ -231,3 +231,15 @@ test("streak freezes survive a backup round trip, merge as a union and old backu
   assert.deepEqual(parseBackup(JSON.stringify(document)).state.streakFreezes, ["2026-09-22"]);
   assert.throws(() => parseBackup(JSON.stringify({ ...fixture(), streakFreezes: ["вчера"] })));
 });
+
+test("onboarding fields survive a backup, current values win in a merge and bad values are rejected", () => {
+  const current = { ...fixture(), onboardedAt: "2026-12-01T09:00:00.000Z" };
+  const incoming = { ...fixture(), onboardedAt: "2026-11-01T09:00:00.000Z", goal: "strength" as const };
+  const merged = mergeBackup(current, parsed(incoming), "account-a");
+  assert.equal(merged.onboardedAt, "2026-12-01T09:00:00.000Z");
+  assert.equal(merged.goal, "strength");
+  assert.equal(mergeBackup(fixture(), parsed(fixture()), "account-a").goal, undefined);
+  assert.equal(parseBackup(JSON.stringify(createBackupDocument(incoming, "account-a"))).state.goal, "strength");
+  assert.throws(() => parseBackup(JSON.stringify({ ...fixture(), goal: "похудеть" })));
+  assert.throws(() => parseBackup(JSON.stringify({ ...fixture(), onboardedAt: "вчера" })));
+});

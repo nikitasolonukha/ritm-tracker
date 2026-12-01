@@ -19,6 +19,13 @@ export function validateTelegramUpdate(update: unknown): update is TelegramUpdat
   return Number.isSafeInteger(candidate.update_id) && candidate.update_id! >= 0;
 }
 
+/** `/start kach_<КОД>` из тгк kacharium: промокод для ссылки на приложение. Иначе `null` (обычная привязка). */
+export function parseKachStart(text: unknown): string | null {
+  if (typeof text !== "string" || !text.startsWith("/start ")) return null;
+  const match = text.slice(7).trim().match(/^kach_([A-Z0-9]{4,16})$/);
+  return match ? match[1] : null;
+}
+
 export function hashTelegramLinkToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }

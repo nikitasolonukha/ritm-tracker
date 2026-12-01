@@ -567,3 +567,31 @@ h1.caption, h2.caption { text-wrap: balance; }
 .milestoneSheet { display: grid; justify-items: center; gap: var(--s-3); text-align: center; }
 .milestoneSheet p { margin: 0; }
 .pageHeader h1 .caption { font-size: var(--fs-xl); }
+
+/* Воронка Качариума: /join, онбординг, пейволл */
+.joinPage, .onboardingCard, .paywall { display: grid; justify-items: center; gap: var(--s-3); text-align: center; }
+.joinPage { min-height: 100dvh; align-content: center; padding-block: var(--s-6); }
+.joinCode { color: var(--accent); font-family: var(--font-display-stack); letter-spacing: 0.06em; }
+.joinActions, .onboardingActions { display: grid; gap: var(--s-2); width: 100%; max-width: 420px; }
+.joinNote { max-width: 420px; font-size: var(--fs-sm); }
+.onboarding { display: grid; gap: var(--s-4); }
+.onboardingStep { margin: 0; text-align: center; font-size: var(--fs-sm); }
+.onboardingCard .chipRow { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); }
+.onboardingCard .chip { min-height: 48px; min-width: 48px; }
+.onboardingPrograms { display: grid; gap: var(--s-3); margin: 0; padding: 0; list-style: none; }
+.onboardingPrograms li { display: grid; justify-items: center; gap: 4px; }
+.paywallPerks, .paywallPlans { display: grid; gap: var(--s-2); width: 100%; margin: 0; padding: 0; list-style: none; text-align: left; }
+.paywallPerks li { display: flex; align-items: center; gap: var(--s-2); }
+.paywallPerks svg, .paywallActive svg { flex: none; color: var(--accent); }
+.paywallPlans li { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--s-2); padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-2); }
+.paywallPlans span { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+.paywallPlans small { grid-column: 1 / -1; color: var(--muted); font-size: var(--fs-xs); }
+.paywallSoon, .paywallActive { display: flex; align-items: center; justify-content: center; gap: var(--s-2); margin: 0; }
+.paywallSoon b { color: var(--accent); }
+.paywallCode { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-2); margin-top: var(--s-1); }
+.paywallCode input { min-height: 48px; text-transform: uppercase; }
+.paywall .fieldLabel { width: 100%; text-align: left; }
+.paywallLegal { margin: 0; color: var(--muted); font-size: var(--fs-xs); }
+.paywallLegal a { color: var(--accent); }
+.legalPage { display: grid; gap: var(--s-3); }
+.streakFreeze { grid-column: 1 / -1; justify-self: start; }

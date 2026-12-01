@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight, Check, Clock, Dumbbell, Flame, Moon, Play, SkipForward, Sun, Undo2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AppNav } from "@/components/app-nav";
 import { Button, Caption, Card, Ring, Sheet } from "@/components/ds";
@@ -9,10 +10,13 @@ import { Coach } from "@/components/mascot";
 import { useTrackerState } from "@/components/tracker-state";
 import { EmptyState, Notice, PageHeader } from "@/components/ui";
 import { useStartWorkout } from "@/components/use-start-workout";
+import { useEntitlement } from "@/components/use-entitlement";
+import { PaywallSheet } from "@/components/paywall-sheet";
+import { allowed, can } from "@/lib/entitlements";
 import { changeHabit, habitsForDate, snoozeHabit } from "@/lib/habits";
 import { buildMilestoneStoryModel, renderMilestoneStory, shareOrDownload, storyFileName } from "@/lib/share-card";
 import { enableSleepTracking, formatSleep, markSleepEvent, sleepSummary, type SleepSummary } from "@/lib/sleep";
-import { dayInfo, habitStreaks, milestoneReached, nextMilestone as nextStreakMilestone } from "@/lib/streaks";
+import { canFreezeStreakDay, dayInfo, freezeStreakDay, habitStreaks, milestoneReached, nextMilestone as nextStreakMilestone } from "@/lib/streaks";
 import { weekOverview } from "@/lib/week-overview";
 import type { TrackerState } from "@/lib/storage";
 import { calculateWorkoutTotals, formatLocalDate, getLocalDate, russianWord, visibleCopy, type HabitCompletion } from "@/lib/tracker";
@@ -126,6 +130,9 @@ export default function TodayPage() {
   const { state, update, storageError, userId } = useTrackerState();
   const [milestone, setMilestone] = useState<number | null>(null);
   const [storyState, setStoryState] = useState<"idle" | "working" | "failed">("idle");
+  const [paywall, setPaywall] = useState(false);
+  const router = useRouter();
+  const { entitlement, billing } = useEntitlement();
   const { start, dialog } = useStartWorkout();
   const [today, setToday] = useState(() => getLocalDate());
   // null — «сегодня»: страница следует за текущей датой, а не остаётся на вчерашнем дне после полуночи.
@@ -151,6 +158,9 @@ export default function TodayPage() {
     } catch { return; }
     setMilestone(reached);
   }, [currentStreak, userId]);
+  // Онбординг — только для нового аккаунта без истории (существующих пользователей не перебрасываем).
+  const needsOnboarding = Boolean(state && userId && userId !== "demo" && !state.onboardedAt && state.workouts.length === 0 && state.completions.length === 0);
+  useEffect(() => { if (needsOnboarding) router.replace("/onboarding"); }, [needsOnboarding, router]);
   if (!state) return <main className="shell"><p>Загружаю день…</p></main>;
   const sessionState = state as SessionTrackerState;
   const active = sessionState.workoutSessions?.find((item) => item.status === "active");
@@ -180,10 +190,13 @@ export default function TodayPage() {
   const streaks = habitStreaks(state, today);
   const overview = weekOverview(sessionState, today);
   const nextMilestone = nextStreakMilestone(streaks.current);
+  const yesterdayDate = noonUtc(today);
+  yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
+  const yesterday = yesterdayDate.toISOString().slice(0, 10);
   const shareMilestone = async (days: number) => {
     setStoryState("working");
     try {
-      const blob = await renderMilestoneStory(buildMilestoneStoryModel(days, streaks.longest, today), { watermark: true });
+      const blob = await renderMilestoneStory(buildMilestoneStoryModel(days, streaks.longest, today), { watermark: !can(entitlement, "story_no_watermark") });
       await shareOrDownload(blob, storyFileName("streak", today), `Серия ${days} ${russianWord(days, "день", "дня", "дней")}`);
       setStoryState("idle");
     } catch { setStoryState("failed"); }
@@ -220,6 +233,7 @@ export default function TodayPage() {
       </div>
       <StreakWeek state={state} today={today} />
     </Link>}
+    {selectedDate === today && canFreezeStreakDay(state, yesterday, today) && <Button variant="ghost" className="streakFreeze" onClick={() => allowed(entitlement, billing, "streak_freeze") ? update((previous) => freezeStreakDay(previous, yesterday, today)) : setPaywall(true)}>Заморозить вчерашний день · 1 в неделю</Button>}
     <section className="ringsRow two" aria-label="Прогресс">
       <Card pad className="ringCard"><Ring size={88} stroke={8} value={completed} max={Math.max(1, habits.length)} ok={habits.length > 0 && completed === habits.length} label={`${completed}/${habits.length}`} sub="привычки" /></Card>
       <Card pad className="ringCard"><Ring size={88} stroke={8} value={finished} max={goal} ok={finished >= goal} label={`${finished}/${goal}`} sub="неделя" /></Card>
@@ -244,6 +258,7 @@ export default function TodayPage() {
     {selectedDate === today && <SleepCard summary={sleep} today={today} update={update} />}
     {checkInDue && <Link className="card card-pad linkRow" href="/progress"><span><strong>Как самочувствие?</strong><small>Короткая отметка за сегодня</small></span><ArrowRight size={18} /></Link>}
     <AppNav active="today" />
+    <PaywallSheet open={paywall} onClose={() => setPaywall(false)} reason="Заморозка серии входит в Pro." />
     <Sheet open={milestone != null} onClose={() => setMilestone(null)} label="Веха серии">
       <div className="milestoneSheet">
         <Coach pose="record" size={160} />

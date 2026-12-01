@@ -118,6 +118,7 @@ function validateState(value: unknown): value is SessionTrackerState {
     || !optional(value.activeTimer.sourceId, id) || !optional(value.activeTimer.version, (v) => integer(v, 0, 2147483647))
     || !optional(value.activeTimer.status, (v) => oneOf(v, ["running", "expired", "cancelled"])))) return false;
   if (!optional(value.activeWorkoutId, id) || !optional(value.activeSessionId, id) || !optional(value.weeklyDigest, (v) => typeof v === "boolean")) return false;
+  if (!optional(value.onboardedAt, instant) || !optional(value.goal, (v) => oneOf(v, ["strength", "shape", "habits"]))) return false;
   if (!optional(value.streakFreezes, (v) => Array.isArray(v) && v.length <= 1000 && new Set(v).size === v.length && v.every(date))) return false;
   if (!optional(value.workoutSessions, (v) => items(v, 10_000, (s) => id(s.workoutId) && id(s.templateId)
     && oneOf(s.status, ["active", "completed", "partial", "cancelled"]) && instant(s.startedAt)
@@ -232,6 +233,11 @@ function prepareMerge(current: SessionTrackerState, backup: ParsedBackup, accoun
   // Заморозки серии: объединение дат, без дублей. Старые копии без поля ничего не меняют.
   const freezes = [...new Set([...(current.streakFreezes ?? []), ...(backup.state.streakFreezes ?? [])])].sort();
   if (freezes.length) state.streakFreezes = freezes;
+  // Онбординг и цель: текущие значения важнее, из копии берём только недостающие.
+  const onboardedAt = current.onboardedAt ?? backup.state.onboardedAt;
+  if (onboardedAt) state.onboardedAt = onboardedAt;
+  const goal = current.goal ?? backup.state.goal;
+  if (goal) state.goal = goal;
   return { state, preview };
 }
 

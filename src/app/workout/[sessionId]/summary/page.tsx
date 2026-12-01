@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Caption, GymScene, LinkButton } from "@/components/ds";
 import { Coach, Figure } from "@/components/mascot";
 import { useTrackerState } from "@/components/tracker-state";
+import { useEntitlement } from "@/components/use-entitlement";
+import { can } from "@/lib/entitlements";
 import { StatTile } from "@/components/ui";
 import { XRay } from "@/components/xray";
 import { workoutResults } from "@/lib/exercises";
@@ -21,6 +23,7 @@ const durationText = (seconds: number) => {
 
 export default function WorkoutSummaryPage({ params }: { params: Promise<{ sessionId: string }> }) {
   const { state } = useTrackerState();
+  const { entitlement } = useEntitlement();
   const [routeSessionId, setRouteSessionId] = useState<string>();
   const [shareState, setShareState] = useState<"idle" | "working" | "shared" | "downloaded" | "failed">("idle");
   const preparedCard = useRef<{ key: string; blob: Blob } | null>(null);
@@ -57,7 +60,7 @@ export default function WorkoutSummaryPage({ params }: { params: Promise<{ sessi
   const shareStory = async () => {
     setShareState("working");
     try {
-      const blob = await renderStoryCard(buildShareCardModel(sessionState, workout, session), { watermark: true });
+      const blob = await renderStoryCard(buildShareCardModel(sessionState, workout, session), { watermark: !can(entitlement, "story_no_watermark") });
       const outcome = await shareOrDownload(blob, storyFileName("workout", workout.date), workout.title);
       setShareState(outcome === "cancelled" ? "idle" : outcome);
     } catch {

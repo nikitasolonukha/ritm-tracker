@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { hashTelegramLinkToken, parseTelegramRestCallback, validateTelegramUpdate, verifyTelegramSecret } from "../src/lib/telegram.ts";
+import { hashTelegramLinkToken, parseKachStart, parseTelegramRestCallback, validateTelegramUpdate, verifyTelegramSecret } from "../src/lib/telegram.ts";
 
 test("Telegram status reads the service table only after account verification and scopes by user", () => {
   const source = fs.readFileSync(new URL("../src/app/api/telegram/link/route.ts", import.meta.url), "utf8");
@@ -71,4 +71,21 @@ test("Telegram worker uses the notification job id for bounded callback data", (
 test("Telegram timer callback version checks ignore diagnostic commands", () => {
   const migration = fs.readFileSync(new URL("../supabase/migrations/20260911150000_telegram_callback_version_scope.sql", import.meta.url), "utf8");
   assert.match(migration, /command_type like 'workout\.%'/);
+});
+
+test("kacharium start links carry a promo code and never look like a link token", () => {
+  assert.equal(parseKachStart("/start kach_KACH01"), "KACH01");
+  assert.equal(parseKachStart("/start  kach_ABCD "), "ABCD");
+  assert.equal(parseKachStart("/start kach_kach01"), null, "codes are upper case only");
+  assert.equal(parseKachStart("/start kach_AB"), null);
+  assert.equal(parseKachStart("/start kach_" + "A".repeat(17)), null);
+  assert.equal(parseKachStart("/start 0123456789abcdef0123456789abcdef"), null, "ordinary link tokens go to confirm_telegram_link");
+  assert.equal(parseKachStart("kach_KACH01"), null);
+  assert.equal(parseKachStart(undefined), null);
+});
+
+test("webhook answers kacharium starts before the link confirmation", () => {
+  const source = fs.readFileSync(new URL("../src/app/api/telegram/webhook/route.ts", import.meta.url), "utf8");
+  assert.ok(source.indexOf("parseKachStart(message.text)") > 0);
+  assert.ok(source.indexOf("parseKachStart(message.text)") < source.indexOf("confirm_telegram_link"));
 });

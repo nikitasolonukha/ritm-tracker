@@ -268,10 +268,10 @@ test("auth outages never open private pages, leak internals, or strand the publi
 
 test("promo redeem: no session is 401, a service failure is not a 5xx and keeps the code retryable", async () => {
   const entitlements = await import("../src/lib/entitlements.ts");
-  const redeem = (user: { id: string } | null, rpc: { data: unknown; error: unknown }) => loadHandler("../src/app/api/promo/redeem/route.ts", {
+  const redeem = (user: { id: string } | null, rpc: { data: unknown; error: unknown }) => (loadHandler("../src/app/api/promo/redeem/route.ts", {
     "@/lib/supabase/server": { createClient: async () => ({ auth: { getUser: async () => ({ data: { user } }) }, rpc: async () => rpc }) },
     "@/lib/entitlements": entitlements,
-  }, configured).POST as (request: InstanceType<typeof NextRequest>) => Promise<Response>;
+  }, configured) as { POST: (request: InstanceType<typeof NextRequest>) => Promise<Response> }).POST;
   const request = () => new NextRequest(`${origin}/api/promo/redeem`, { method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify({ code: "KACH01" }) });
   assert.equal((await redeem(null, { data: null, error: null })(request())).status, 401);
   const failed = await redeem({ id: "fixture" }, { data: null, error: { message: "function missing" } })(request());

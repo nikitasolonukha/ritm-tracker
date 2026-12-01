@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Bell, BellOff, Check, ChevronRight, Clock, Flame, History, MoreHorizontal, NotebookPen, Pencil, Play, Plus, SkipForward, Square, Trophy, XCircle } from "lucide-react";
+import { ArrowLeft, Bell, BellOff, Check, ChevronRight, Clock, Flag, Flame, History, MoreHorizontal, NotebookPen, Pencil, Plus, SkipForward, Square, Trophy, XCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button, Caption, Chip, GymScene, IconButton, Ring, Segmented, Sheet, Stepper, Stopwatch } from "@/components/ds";
 import { useTrackerState } from "@/components/tracker-state";
@@ -505,7 +505,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
         {!exercise.warmups?.length && !exercise.sets.some((set) => set.completed) ? <li><button type="button" className="menuItem" onClick={() => { setMenuOpen(false); update((previousState) => addWarmups(previousState as SessionTrackerState, session.id, exercise.id, 2)); }}><Flame size={20} /><span>Добавить разминку<small>Два лёгких подхода перед рабочими, в статистику не идут</small></span></button></li> : null}
         <li><button type="button" className="menuItem" onClick={() => { setMenuOpen(false); setAddOpen(true); }}><Plus size={20} /><span>Добавить упражнение<small>Из библиотеки или своё, только в этой тренировке</small></span></button></li>
         <li><button type="button" className="menuItem" onClick={addSet}><Plus size={20} /><span>Добавить подход<small>Ещё один подход в это упражнение</small></span></button></li>
-        <li><button type="button" className="menuItem" onClick={askFinish}><Play size={20} /><span>Завершить досрочно<small>Невыполненные подходы не попадут в итог</small></span></button></li>
+        <li><button type="button" className="menuItem" onClick={askFinish}><Flag size={20} /><span>Завершить досрочно<small>Невыполненные подходы не попадут в итог</small></span></button></li>
         <li><button type="button" className="menuItem danger" onClick={() => void cancel()}><XCircle size={20} /><span>Отменить тренировку<small>Подходы останутся в «Отменённых»</small></span></button></li>
       </ul>
       <Button variant="ghost" block onClick={() => setMenuOpen(false)}>Закрыть</Button>

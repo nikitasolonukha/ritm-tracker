@@ -760,3 +760,14 @@ test.describe("journal workout figures", () => {
     for (const item of look) expect(item.opacity, `непрозрачна: ${item.text}`).toBe(1);
   });
 });
+
+test.describe("player menu icons", () => {
+  test("«Завершить досрочно» shows a flag, not a play icon", async ({ page }) => {
+    await seed(page, { demoNames: true });
+    await startWorkout(page);
+    await page.getByRole("button", { name: "Меню тренировки" }).click();
+    const item = page.getByRole("button", { name: /^Завершить досрочно/ });
+    await expect(item.locator("svg.lucide-flag")).toHaveCount(1);
+    await expect(item.locator("svg.lucide-play")).toHaveCount(0);
+  });
+});

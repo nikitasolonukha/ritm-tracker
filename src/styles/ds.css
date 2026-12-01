@@ -537,6 +537,7 @@ h1.caption, h2.caption { text-wrap: balance; }
 .wkRestControls .btn { min-height: 48px; padding: 0 var(--s-4); white-space: nowrap; }
 .wkRestControls .restSkip { width: 48px; padding: 0; }
 /* Плашка выехала — верхний комплект прячем, место остаётся (без прыжка вёрстки). */
+.wkRingWrap.docked .ringLabel strong { visibility: hidden; }
 .wkRestControls[inert] { visibility: hidden; }
 /* Плашка отдыха раскрывается над таблицей подходов, только когда кольцо ушло из окна, и прилипает к нижней панели. */
 .restDockSlot { position: sticky; z-index: 4; display: grid; grid-template-rows: 0fr; margin-bottom: 0; transition: grid-template-rows 180ms ease-out, margin-bottom 180ms ease-out; }

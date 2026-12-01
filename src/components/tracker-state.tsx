@@ -192,6 +192,8 @@ function useTrackerStateInternal(demoMode: boolean): TrackerStore {
         if (!clearSyncWriteIntent(syncAccount, intent)) throw new Error("Не удалось сохранить подтверждение отправки.");
         writeIntent.current = undefined;
         empty.current = false;
+        // Сервер подтвердил запись: статус «отправляем» гаснет сразу, не дожидаясь доставки команд таймера (их сбой покажет свою ошибку).
+        if (alive.current && account.current === syncAccount && !again.current) setSyncStatus("idle");
         // A recovered PUT still needs to deliver its durable commands.
         await deliverCommands(snapshot, syncAccount);
         if (!alive.current || account.current !== syncAccount) return;

@@ -915,3 +915,34 @@ test.describe("form fields", () => {
     expect(problems).toEqual([]);
   });
 });
+
+test.describe("one rest timer", () => {
+  for (const vp of [{ width: 390, height: 844 }, { width: 1280, height: 800 }, { width: 1920, height: 1080 }]) {
+    test(`exactly one rest timer is visible at every scroll position at ${vp.width}px`, async ({ page }, info) => {
+      test.skip(info.project.name !== "chromium", "вьюпорты задаются здесь");
+      await page.setViewportSize(vp);
+      await seed(page, { demoNames: true });
+      await startWorkout(page);
+      await page.getByRole("button", { name: "Пропустить отсчёт" }).click();
+      await recordSet(page);
+      await expect(page.locator(".wkRestControls")).toBeVisible();
+      const counts = await page.evaluate(async () => {
+        const visibleTimers = () => Array.from(document.querySelectorAll<HTMLElement>(".ringLabel strong, .restDock strong")).filter((el) => {
+          if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false;
+          const r = el.getBoundingClientRect();
+          return r.height > 0 && r.bottom > 0 && r.top < window.innerHeight;
+        }).length;
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        const out: Array<[number, number]> = [];
+        for (let y = 0; y <= max + 30; y += 30) {
+          window.scrollTo(0, Math.min(y, max));
+          await new Promise((resolve) => setTimeout(resolve, 260));
+          out.push([Math.min(y, max), visibleTimers()]);
+        }
+        return out;
+      });
+      const wrong = counts.filter(([, count]) => count !== 1);
+      expect(wrong, "на каждом шаге скролла ровно один таймер отдыха").toEqual([]);
+    });
+  }
+});

@@ -142,12 +142,16 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
   // Высота нижней панели с кнопкой: плашка отдыха прилипает ровно над ней.
   const [bottomNode, setBottomNode] = useState<HTMLDivElement | null>(null);
   const [bottomHeight, setBottomHeight] = useState(0);
+  // Цифры в кольце появляются с началом отдыха — тогда и переподключаем наблюдение.
+  const timerOn = Boolean(state?.activeTimer);
   useEffect(() => {
     if (!ringNode || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(([entry]) => setRingVisible(Boolean(entry) && entry.intersectionRatio >= 0.3), { threshold: [0, 0.3, 1] });
-    observer.observe(ringNode);
+    // Следим за цифрами в кольце: как только они видны не целиком, отдых показывает нижняя плашка, а цифры в кольце прячутся — таймер на экране всегда один.
+    const digits = ringNode.querySelector(".ringLabel strong") ?? ringNode;
+    const observer = new IntersectionObserver(([entry]) => setRingVisible(Boolean(entry) && entry.intersectionRatio >= 0.99), { threshold: [0, 0.5, 0.99, 1] });
+    observer.observe(digits);
     return () => observer.disconnect();
-  }, [ringNode]);
+  }, [ringNode, timerOn]);
   useEffect(() => {
     if (!bottomNode || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => setBottomHeight(bottomNode.offsetHeight));
@@ -389,7 +393,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
     <div className="workoutProgress"><Caption size="sm">Упражнение <b>{session.activeExerciseIndex + 1}</b> из {workout.exercises.length}</Caption><span>{exerciseDone ? "Готово" : warmup ? `Разминка ${(exercise.warmups?.findIndex((item) => item.id === warmup.id) ?? 0) + 1} из ${exercise.warmups?.length ?? 1}` : `Подход ${Math.max(1, currentIndex + 1)} из ${groups.length}`}</span></div>
     <section className="wkHero" aria-label="Текущее упражнение">
       {countdown != null ? <Caption size="lg" className="wkReady">Приготовься</Caption> : null}
-      <div className="wkRingWrap" ref={setRingNode}>
+      <div className={`wkRingWrap${docked ? " docked" : ""}`} ref={setRingNode}>
         <Ring fluid size={300} stroke={12} glow mode={ringMode} value={restRunning ? restSec : doneCount} max={restRunning ? (sessionState.activeTimer?.durationSec || 1) : Math.max(1, groups.length)} ariaLabel={ringAria} label={ringLabel}>
           {countdown != null ? null : restRunning ? <Figure pose="rest" size={104} /> : <ExerciseDemo name={exercise.name} size={104} priority fallback={<ExercisePhoto name={exercise.name} size={72} />} />}
         </Ring>

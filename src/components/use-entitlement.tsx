@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useTrackerState } from "./tracker-state";
-import { FREE, isFinalRedeemStatus, PENDING_PROMO_KEY, readEntitlementCache, readPendingPromo, type Entitlement, type RedeemStatus } from "@/lib/entitlements";
+import { effectiveEntitlement, FREE, isFinalRedeemStatus, PENDING_PROMO_KEY, readEntitlementCache, readPendingPromo, type Entitlement, type RedeemStatus } from "@/lib/entitlements";
 
 const cacheKey = (userId: string) => `ritm:entitlement:${userId}`;
 
@@ -14,7 +14,7 @@ type Loaded = { entitlement: Entitlement; billing: boolean; ready: boolean };
  */
 export function useEntitlement() {
   const { userId } = useTrackerState();
-  const [value, setValue] = useState<Loaded>({ entitlement: FREE, billing: false, ready: false });
+  const [value, setValue] = useState<Loaded>({ entitlement: effectiveEntitlement(FREE, false), billing: false, ready: false });
 
   const refresh = useCallback(async () => {
     if (!userId) return;
@@ -24,11 +24,13 @@ export function useEntitlement() {
       const body = await response.json() as { entitlement?: Entitlement; billing?: boolean };
       const next = { entitlement: body.entitlement ?? FREE, billing: body.billing === true };
       try { window.localStorage.setItem(cacheKey(userId), JSON.stringify({ ...next, fetchedAt: new Date().toISOString() })); } catch { /* приватный режим */ }
-      setValue({ ...next, ready: true });
+      setValue({ entitlement: effectiveEntitlement(next.entitlement, next.billing), billing: next.billing, ready: true });
     } catch {
       let cached = null;
       try { cached = readEntitlementCache(window.localStorage.getItem(cacheKey(userId)), new Date()); } catch { /* нет хранилища */ }
-      setValue({ entitlement: cached?.entitlement ?? FREE, billing: cached?.billing ?? false, ready: true });
+      // Без ответа сервера: если оплата не была включена (или ответа не было ни разу) — полный доступ.
+      const billing = cached?.billing ?? false;
+      setValue({ entitlement: effectiveEntitlement(cached?.entitlement ?? FREE, billing), billing, ready: true });
     }
   }, [userId]);
 

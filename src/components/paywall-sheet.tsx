@@ -40,16 +40,17 @@ export function PaywallPanel({ reason, onDone }: { reason?: string; onDone?: () 
     <Coach pose={reason ? "crossed" : "flex"} size={200} />
     <Caption as="h2" size="lg" text="Тренируйся *строго*" />
     {reason ? <p className="muted">{reason}</p> : null}
-    {active ? <p className="paywallActive" role="status"><Check size={18} />{entitlement.plan === "trial" ? "Пробный Pro" : "Pro"} активен{entitlement.until ? ` до ${new Date(entitlement.until).toLocaleDateString("ru-RU")}` : ""}.</p> : null}
+    {billing && active ? <p className="paywallActive" role="status"><Check size={18} />{entitlement.plan === "trial" ? "Пробный Pro" : "Pro"} активен{entitlement.until ? ` до ${new Date(entitlement.until).toLocaleDateString("ru-RU")}` : ""}.</p> : null}
+    {!billing ? <p className="paywallActive" role="status"><Check size={18} />Сейчас всё открыто бесплатно.</p> : null}
     <ul className="paywallPerks">{PERKS.map((perk) => <li key={perk}><Check size={18} />{perk}</li>)}</ul>
-    <ul className="paywallPlans" aria-label="Планы, цены к подтверждению">
-      {PLANS_OFFER.filter((plan) => plan.id !== "founder" || entitlement.founder).map((plan) => <li key={plan.id}><strong>{plan.title}</strong><span>{plan.price}</span><small>{plan.note}</small></li>)}
-    </ul>
-    <p className="paywallLegal">Цены предварительные, к подтверждению.</p>
-    {billing
-      ? <Button variant="primary" size="lg" block disabled>Оплата подключается</Button>
-      : <p className="paywallSoon">Оплата — <b>скоро</b>. Пока доступны промокод и пробные 7 дней.</p>}
-    {!active ? <Button variant="primary" size="lg" block disabled={busy} onClick={() => void trial()}>7 дней бесплатно</Button> : null}
+    {billing ? <>
+      <ul className="paywallPlans" aria-label="Планы, цены к подтверждению">
+        {PLANS_OFFER.filter((plan) => plan.id !== "founder" || entitlement.founder).map((plan) => <li key={plan.id}><strong>{plan.title}</strong><span>{plan.price}</span><small>{plan.note}</small></li>)}
+      </ul>
+      <p className="paywallLegal">Цены предварительные, к подтверждению.</p>
+      <Button variant="primary" size="lg" block disabled>Оплата подключается</Button>
+      {!active ? <Button variant="primary" size="lg" block disabled={busy} onClick={() => void trial()}>7 дней бесплатно</Button> : null}
+    </> : <p className="paywallSoon">Подписка — <b>скоро</b>. Промокод из чата можно сохранить уже сейчас.</p>}
     <label className="fieldLabel">Промокод из чата kacharium
       <span className="paywallCode"><input value={code} maxLength={16} autoCapitalize="characters" autoComplete="off" placeholder="KACH01" onChange={(event) => setCode(event.target.value)} /><Button disabled={busy || !code.trim()} onClick={() => void applyCode()}>Применить</Button></span>
     </label>

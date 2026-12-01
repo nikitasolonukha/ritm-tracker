@@ -6,7 +6,7 @@
 
 export type Plan = "free" | "trial" | "pro";
 export type Feature = "unlimited_workouts" | "brand_programs" | "demos" | "xray" | "streak_freeze" | "story_no_watermark";
-export type Entitlement = { plan: Plan; until?: string; source?: "trial" | "promo" | "paid"; founder?: boolean };
+export type Entitlement = { plan: Plan; until?: string; source?: "trial" | "promo" | "paid" | "open"; founder?: boolean };
 export type SubscriptionRow = {
   plan: Plan;
   status: "active" | "canceled" | "expired" | "pending";
@@ -20,9 +20,17 @@ export type SubscriptionRow = {
 export const FREE_WEEKLY_WORKOUTS = 3;
 export const ENTITLEMENT_CACHE_DAYS = 7;
 export const FREE: Entitlement = { plan: "free" };
+/** Пока оплата выключена (`RITM_BILLING=0`), всё открыто всем: безлимит, программы, демо, «Рентген», заморозка, сторис без вотермарки. */
+export const OPEN_ACCESS: Entitlement = { plan: "pro", source: "open" };
+
+/** Доступ с учётом флага оплаты: при выключенной оплате — полный, иначе по подписке. */
+export function effectiveEntitlement(ent: Entitlement, billing: boolean): Entitlement {
+  return billing ? ent : { ...OPEN_ACCESS, ...(ent.founder ? { founder: true } : {}) };
+}
 
 /** Доступ по строке подписки на момент `now`. Отменённая подписка действует до конца оплаченного периода. */
-export function entitlement(sub: SubscriptionRow | null | undefined, now: Date): Entitlement {
+export function entitlement(sub: SubscriptionRow | null | undefined, now: Date, billing = true): Entitlement {
+  if (!billing) return effectiveEntitlement(sub?.founder ? { plan: "free", founder: true } : FREE, false);
   if (!sub || sub.plan === "free") return sub?.founder ? { plan: "free", founder: true } : FREE;
   if (sub.status !== "active" && sub.status !== "canceled") return FREE;
   const until = sub.current_period_end ?? undefined;
@@ -44,7 +52,7 @@ export function workoutsLeftThisWeek(ent: Entitlement, finishedThisWeek: number)
 
 /** Закончился ли срок доступа к моменту `now` (для кеша офлайн). */
 export function stillValid(ent: Entitlement, now: Date): Entitlement {
-  if (ent.plan === "free") return ent;
+  if (ent.plan === "free" || ent.source === "open") return ent;
   return ent.until && Date.parse(ent.until) > now.getTime() ? ent : { plan: "free", ...(ent.founder ? { founder: true } : {}) };
 }
 

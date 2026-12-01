@@ -76,3 +76,19 @@ test("Free limits apply only once billing is switched on", async () => {
   assert.equal(allowed({ plan: "free" }, true, "unlimited_workouts"), false);
   assert.equal(allowed({ plan: "trial", until: later }, true, "streak_freeze"), true);
 });
+
+test("with billing off everyone gets every feature, offline cache included", async () => {
+  const { effectiveEntitlement, OPEN_ACCESS, allowed } = await import("../src/lib/entitlements.ts");
+  const open = entitlement(null, now, false);
+  assert.deepEqual(open, OPEN_ACCESS);
+  for (const feature of ["unlimited_workouts", "brand_programs", "demos", "xray", "streak_freeze", "story_no_watermark"] as const) {
+    assert.equal(can(open, feature), true, feature);
+    assert.equal(allowed({ plan: "free" }, false, feature), true, feature);
+  }
+  assert.equal(workoutsLeftThisWeek(open, 12), null, "no weekly limit");
+  assert.equal(entitlement({ plan: "trial", status: "expired", current_period_end: earlier }, now, false).plan, "pro");
+  assert.equal(effectiveEntitlement({ plan: "free" }, false).plan, "pro");
+  assert.equal(effectiveEntitlement({ plan: "free" }, true).plan, "free", "billing on keeps the subscription result");
+  const cached = readEntitlementCache(JSON.stringify({ entitlement: OPEN_ACCESS, fetchedAt: "2026-11-30T10:00:00.000Z", billing: false }), now);
+  assert.equal(cached?.entitlement.plan, "pro", "open access has no end date to expire");
+});

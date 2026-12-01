@@ -10,9 +10,11 @@ import { ExerciseDemo } from "@/components/mascot";
 import { useTrackerState } from "@/components/tracker-state";
 import { exerciseDemo } from "@/lib/brand-assets";
 import { machinePhoto } from "@/lib/machines";
+import { XRay } from "@/components/xray";
+import { xrayWeek } from "@/lib/xray";
 import { EmptyState, PageHeader, StatTile } from "@/components/ui";
-import { buildExerciseLibrary, formatSets, getExerciseRecords, getExerciseSeries, getExerciseSessions } from "@/lib/exercises";
-import { formatLocalDate, russianWord } from "@/lib/tracker";
+import { buildExerciseLibrary, exerciseKey, formatSets, getExerciseRecords, getExerciseSeries, getExerciseSessions, historyWorkouts } from "@/lib/exercises";
+import { formatLocalDate, getLocalDate, russianWord } from "@/lib/tracker";
 import type { SessionTrackerState } from "@/lib/workout-session";
 
 function decode(value: string | string[] | undefined) {
@@ -32,6 +34,8 @@ export default function ExercisePage() {
   const back = <Link className="backLink" href="/exercises"><ArrowLeft size={18} />Упражнения</Link>;
   if (!entry) return <main className="shell appPage">{back}<EmptyState title="Упражнение не найдено">Оно могло быть переименовано или удалено из программ.</EmptyState><AppNav active="progress" /></main>;
   const kg = (value: number) => value.toLocaleString("ru-RU", { maximumFractionDigits: 1 });
+  const onlyThis = historyWorkouts(sessionState).map((workout) => ({ ...workout, exercises: workout.exercises.filter((item) => exerciseKey(item.name) === key) }));
+  const xrayRows = xrayWeek(onlyThis, getLocalDate(), entry.muscleGroup ? new Map([[key, entry.muscleGroup]]) : undefined);
   return <main className="shell appPage">
     {back}
     <PageHeader eyebrow={[entry.muscleGroup, entry.equipment].filter(Boolean).join(" · ") || "Упражнение"} title={entry.name} />
@@ -44,6 +48,7 @@ export default function ExercisePage() {
         <StatTile value={sessions.length} label={russianWord(sessions.length, "тренировка", "тренировки", "тренировок")} />
       </div>
       {records.heaviest && <p className="recordLine"><Trophy size={16} /> Рекорд по весу: {kg(records.heaviest.weightKg)} кг × {records.heaviest.reps}, {formatLocalDate(records.heaviest.date)}</p>}
+      {xrayRows.length > 0 && <section className="actionSection"><XRay compact rows={xrayRows} title="Рентген *упражнения*" /></section>}
       <section className="actionSection">
         <div className="sectionHeading"><h2>Рабочий вес</h2><span className="muted">лучший подход тренировки</span></div>
         <LineChart title="Рабочий вес" unit="кг" points={series.map((p) => ({ label: p.date, value: p.weightKg }))} />

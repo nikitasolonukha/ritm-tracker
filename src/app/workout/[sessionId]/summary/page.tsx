@@ -3,10 +3,13 @@
 import Link from "next/link";
 import { Check, Dumbbell, Share2, Trophy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Button, LinkButton } from "@/components/ds";
+import { Button, Caption, GymScene, LinkButton } from "@/components/ds";
+import { Coach, Figure } from "@/components/mascot";
 import { useTrackerState } from "@/components/tracker-state";
 import { StatTile } from "@/components/ui";
+import { XRay } from "@/components/xray";
 import { workoutResults } from "@/lib/exercises";
+import { muscleGroupIndex, xrayOfWorkout } from "@/lib/xray";
 import { buildShareCardModel, renderShareCard, shareFileName, shareOrDownload } from "@/lib/share-card";
 import { calculateWorkoutTotals, formatLocalDate, russianWord } from "@/lib/tracker";
 import type { SessionTrackerState } from "@/lib/workout-session";
@@ -52,9 +55,13 @@ export default function WorkoutSummaryPage({ params }: { params: Promise<{ sessi
     }
   };
   const records = results.filter((item) => item.record).length;
-  return <main className="shell appPage summaryPage">
+  const worked = xrayOfWorkout(workout, muscleGroupIndex([...(sessionState.workoutTemplates ?? []), ...sessionState.workouts].flatMap((item) => item.exercises)));
+  const finishedOk = session.status === "completed" || session.status === "partial";
+  return <main className="shell appPage summaryPage hasScene">
+    <GymScene />
     <section className="summaryHero">
-      <span className="summaryBadge"><Check size={30} /></span>
+      {finishedOk ? <Figure pose="cheer" size={112} /> : <span className="summaryBadge"><Check size={30} /></span>}
+      {finishedOk ? <Caption size="lg" text="Тренировка *готова*" /> : null}
       <p className="eyebrow">{title}</p>
       <h1>{workout.title}</h1>
       <p className="muted">{formatLocalDate(workout.date)}{duration > 0 ? ` · ${durationText(duration)}` : ""}</p>
@@ -64,7 +71,8 @@ export default function WorkoutSummaryPage({ params }: { params: Promise<{ sessi
       <StatTile value={totals.exercises} label={russianWord(totals.exercises, "упражнение", "упражнения", "упражнений")} />
       <StatTile value={totals.volumeKg.toLocaleString("ru-RU")} label="кг объёма" />
     </div>
-    {records > 0 && <p className="recordLine recordBanner"><Trophy size={18} /> {records === 1 ? "Новый рекорд по весу" : `Новых рекордов по весу: ${records}`}</p>}
+    {records > 0 && <div className="summaryRecord"><Coach pose="record" size={96} /><p className="recordLine recordBanner"><Trophy size={18} /> {records === 1 ? "Новый рекорд по весу" : `Новых рекордов по весу: ${records}`}</p></div>}
+    {worked.length > 0 && <XRay compact rows={worked} title="Группы *тренировки*" />}
     <ul className="resultList">{results.map((item) => <li key={item.id}>
       <div><strong>{item.name}</strong><small>{item.sets}</small></div>
       {item.record && <span className="recordTag"><Trophy size={14} />Рекорд</span>}

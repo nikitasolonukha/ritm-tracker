@@ -9,7 +9,9 @@ import { BarChart, LineChart } from "@/components/charts";
 import { Button, IconButton, ProgressTabs, Segmented } from "@/components/ds";
 import { PrivatePhoto } from "@/components/private-photo";
 import { useTrackerState } from "@/components/tracker-state";
-import { HeaderAction, Notice, PageHeader, StatTile, useConfirm } from "@/components/ui";
+import { EmptyState, HeaderAction, Notice, PageHeader, StatTile, useConfirm } from "@/components/ui";
+import { XRay } from "@/components/xray";
+import { muscleGroupIndex, xrayWeek } from "@/lib/xray";
 import { calculateWorkoutTotals, formatLocalDate, getLocalDate, normalizeDecimalInput, russianWord } from "@/lib/tracker";
 import { sleepFromEvents } from "@/lib/habits";
 import { observationSeries, weeklyVolume, type ObservationMetric } from "@/lib/stats";
@@ -54,6 +56,7 @@ export default function ProgressPage() {
   const [, metricLabel, metricUnit] = metrics.find(([id]) => id === metric)!;
   const volumeBars = weeklyVolume(workouts, today, 8);
   const records = recentRecords(sessions);
+  const xrayRows = xrayWeek(workouts, today, muscleGroupIndex([...(sessions.workoutTemplates ?? []), ...state.workouts].flatMap((w) => w.exercises)));
   function save() {
     const e = normalizeDecimalInput(energy); const s = normalizeDecimalInput(sleep); const w = weight.trim() ? normalizeDecimalInput(weight) : undefined;
     if (e == null || e > 10 || s == null || s > 24 || (w !== undefined && (w == null || w <= 0 || w > 500)) || !date || date > today) { setMessage("Энергия: 0–10, сон: 0–24 ч, масса: больше 0 и до 500 кг. Укажите дату не позднее сегодня."); return; }
@@ -103,6 +106,7 @@ export default function ProgressPage() {
   return <main className="shell appPage"><PageHeader eyebrow="Показатели" title="Прогресс" actions={<HeaderAction onClick={exportState} icon={Download} label="Экспорт" ariaLabel="Экспорт данных и фото" />} />
     <ProgressTabs active="overview" />
     {storageError && <Notice tone="warning">{storageError}</Notice>}{message && <Notice tone={/не |Не |нужен|Выберите|Энергия:/.test(message) ? "warning" : "success"}>{message}</Notice>}
+    <section className="actionSection">{xrayRows.length ? <XRay rows={xrayRows} /> : <EmptyState figure="empty" title="Запиши первую *тренировку*">Здесь появится «Рентген»: объём и подходы по группам мышц за неделю.</EmptyState>}</section>
     <div className="summaryMetrics"><StatTile value={workouts.length} label={russianWord(workouts.length, "тренировка", "тренировки", "тренировок")} /><StatTile value={volume.toLocaleString("ru-RU")} label="кг объёма" /><StatTile value={state.completions.filter((c) => c.outcome !== "skipped").length} label={russianWord(state.completions.filter((c) => c.outcome !== "skipped").length, "отметка", "отметки", "отметок")} /></div>
     <section className="actionSection">
       <div className="sectionHeading"><h2>Объём по неделям</h2><span className="muted">кг</span></div>

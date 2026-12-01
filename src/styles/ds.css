@@ -517,3 +517,33 @@ h1.caption, h2.caption { text-wrap: balance; }
 /* Шапка упражнения: демо или поза Палыча */
 .exerciseHeroDemo { display: grid; place-items: center; margin: 0 0 var(--s-4); }
 .exerciseHeroDemo:empty { display: none; }
+
+/* «Рентген» нагрузки */
+.xray { display: grid; gap: var(--s-3); padding: var(--s-4); border-radius: var(--r); background: var(--card-sheen), var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.xrayHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.xraySpike { box-shadow: inset 0 0 0 1px var(--overload); }
+.xrayStage { display: flex; justify-content: center; gap: var(--s-4); }
+.xrayBody { width: min(46vw, 180px); height: auto; aspect-ratio: 1 / 2; }
+.xray.compact .xrayBody { width: min(28vw, 96px); }
+.xrayOutline { fill: none; stroke: var(--figure-shade); stroke-width: 2; stroke-linejoin: round; }
+.xrayRegion { fill: var(--accent); stroke: transparent; stroke-width: 2; cursor: pointer; transition: fill-opacity 300ms; }
+.xrayRegion.spike { stroke: var(--overload); }
+.xrayRegion.selected { stroke: var(--text); }
+.xrayList { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+.xrayRow { display: grid; gap: 4px; width: 100%; min-height: var(--ctl); padding: var(--s-2) var(--s-3); border: 0; border-radius: var(--r-sm); background: var(--surface-2); color: var(--text); text-align: left; }
+.xrayRow:disabled { cursor: default; opacity: 1; }
+.xrayRow[aria-expanded="true"] { box-shadow: inset 0 0 0 1px var(--accent-line); }
+.xrayName { font-weight: 650; }
+.xrayMeta { color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.xrayBar { position: relative; display: block; overflow: hidden; padding: 2px 8px; border-radius: var(--r-sm); background: var(--surface-3); font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; }
+.xrayBar i { position: absolute; z-index: -1; inset: 0 auto 0 0; }
+.xrayBar { isolation: isolate; }
+.xrayBar.days i { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.xrayBar.load i { background: color-mix(in srgb, var(--rest) 35%, transparent); }
+.xrayBar.load.spike i { background: rgba(255, 75, 62, 0.3); box-shadow: inset 2px 0 0 var(--overload); }
+.xrayDetail { display: grid; gap: var(--s-2); }
+.xrayDetail ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.xrayDetail li { display: flex; justify-content: space-between; gap: var(--s-3); font-size: var(--fs-sm); }
+.xrayDetail li span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.summaryRecord { display: flex; align-items: center; justify-content: center; gap: var(--s-3); }
+.summaryHero .caption { margin-bottom: var(--s-1); }

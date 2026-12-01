@@ -742,3 +742,21 @@ test.describe("story toast", () => {
     await expect(page.locator(".toast")).toHaveCount(0);
   });
 });
+
+test.describe("journal workout figures", () => {
+  test("«кг объёма» is drawn like the other figures from the first frame", async ({ page }) => {
+    await seed(page, { demoNames: true, history: true });
+    await page.goto("/journal/workouts/seed-history");
+    const tiles = page.locator(".summaryMetrics strong");
+    await expect(tiles).toHaveCount(3);
+    // Сразу после появления: тот же цвет и полная непрозрачность у всех трёх цифр.
+    const look = await tiles.evaluateAll((nodes) => nodes.map((node) => {
+      let opacity = 1;
+      for (let el: Element | null = node; el; el = el.parentElement) opacity *= Number(getComputedStyle(el).opacity);
+      return { color: getComputedStyle(node).color, opacity, text: node.textContent };
+    }));
+    expect(look[2].text).toMatch(/\d/);
+    expect(new Set(look.map((item) => item.color)).size, "один цвет").toBe(1);
+    for (const item of look) expect(item.opacity, `непрозрачна: ${item.text}`).toBe(1);
+  });
+});

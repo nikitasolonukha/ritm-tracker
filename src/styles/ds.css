@@ -416,6 +416,9 @@
 .summaryMetrics > * { animation: riseIn 420ms ease-out both; }
 .summaryMetrics > *:nth-child(2) { animation-delay: 70ms; }
 .summaryMetrics > *:nth-child(3) { animation-delay: 140ms; }
+/* Все цифры плиток — цветом текста; в деталях журнала плитки без появления, чтобы «кг объёма» не выглядел серым. */
+.summaryMetrics strong { color: var(--text); }
+.journalWorkout .summaryMetrics > * { animation: none; }
 .recordBanner { animation: riseIn 420ms 200ms ease-out both; }
 .resultList > li { animation: riseIn 360ms ease-out both; }
 .resultList > li:nth-child(2) { animation-delay: 50ms; }

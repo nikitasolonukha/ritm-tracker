@@ -153,7 +153,7 @@ export default function JournalWorkoutPage({ params }: { params: Promise<{ sessi
   const editedDraft = editedSet ? drafts[editedKey] ?? draftOf(editedSet) : undefined;
   const editedPlace = editing && editedExercise ? setPlace(editedExercise, editing.setId, editing.index) : undefined;
   const closeEdit = () => { if (editing) clearDraft(editedKey); setEditing(null); };
-  return <main className="shell appPage">
+  return <main className="shell appPage journalWorkout">
     <Link className="backLink" href="/journal"><ArrowLeft size={18} /> Журнал</Link>
     <PageHeader eyebrow={formatLocalDate(workout.date)} title={workout.title} />
     <div className="summaryMetrics">

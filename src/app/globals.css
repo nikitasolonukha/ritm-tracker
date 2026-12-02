@@ -295,7 +295,9 @@ button.dayCapsule { display: grid; width: 100%; min-width: 0; min-height: 64px; 
   .shell { margin-left: calc(max(0px, (100% - 1200px) / 2) + 264px + max(0px, (min(100%, 1200px) - 264px - 24px - 840px) / 2)); width: min(calc(min(100%, 1200px) - 288px), 840px); max-width: none; padding-bottom: 48px; }
   /* Без боковой навигации (онбординг, приглашение) — по центру окна. */
   .shell:not(:has(.bottomNav)) { margin-inline: auto; }
-  .onboarding, .proPage .paywall { width: 100%; max-width: 560px; margin-inline: auto; }
+  .onboarding { width: 100%; max-width: 560px; margin-inline: auto; }
+  /* Pro — во всю колонку контента, как «Сегодня» и «Прогресс». */
+  .proPage .paywall { width: 100%; max-width: none; }
   .onboardingActions { margin-inline: auto; }
   .authShell { margin-left: auto; }
   .appPage:has(.globalRest) { padding-bottom: 120px; }
@@ -383,6 +385,8 @@ button.dayCapsule { display: grid; width: 100%; min-width: 0; min-height: 64px; 
 .delayChips button[aria-pressed="true"] { border-color: transparent; background: var(--accent-grad); color: var(--on-accent); font-weight: 650; }
 .reminderTime { width: 100%; min-width: 0; max-width: 100%; appearance: none; -webkit-appearance: none; text-align: center; }
 @media (max-width: 380px) { .settingsTabs button { font-size: 13px; padding: 0 2px; } }
+/* Узкий телефон (360): четыре раздела профиля не влезают в строку — две строки по два. */
+@media (max-width: 380px) { .settingsTabs:not(.tabs2) { grid-template-columns: repeat(2, minmax(0, 1fr)); } .settingsTabs:not(.tabs2) button { min-height: 40px; font-size: 14px; } }
 .delayCustom { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: end; gap: 8px; }
 .delayCustomTitle { align-self: center; color: var(--muted); font-size: 13px; font-weight: 600; }
 .delayCustom label { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }

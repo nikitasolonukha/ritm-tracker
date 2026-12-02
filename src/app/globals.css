@@ -386,7 +386,7 @@ button.dayCapsule { display: grid; width: 100%; min-width: 0; min-height: 64px; 
 .reminderTime { width: 100%; min-width: 0; max-width: 100%; appearance: none; -webkit-appearance: none; text-align: center; }
 @media (max-width: 380px) { .settingsTabs button { font-size: 13px; padding: 0 2px; } }
 /* Узкий телефон (360): четыре раздела профиля не влезают в строку — две строки по два. */
-@media (max-width: 380px) { .settingsTabs:not(.tabs2) { grid-template-columns: repeat(2, minmax(0, 1fr)); } .settingsTabs:not(.tabs2) button { min-height: 40px; font-size: 14px; } }
+@media (max-width: 380px) { .settingsTabs:not(.tabs2) { grid-template-columns: repeat(2, minmax(0, 1fr)); } .settingsTabs:not(.tabs2) button { min-height: 48px; font-size: 14px; } }
 .delayCustom { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: end; gap: 8px; }
 .delayCustomTitle { align-self: center; color: var(--muted); font-size: 13px; font-weight: 600; }
 .delayCustom label { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }

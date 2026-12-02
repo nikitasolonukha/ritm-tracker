@@ -1101,7 +1101,7 @@ test.describe("cosmetics after QA v1.11", () => {
       });
       expect(fit.overflow, `таб ${index + 1} без переполнения`).toBe(false);
       expect(fit.spare, `таб ${index + 1}: у текста есть поля`).toBeGreaterThanOrEqual(16);
-      expect(fit.height).toBeGreaterThanOrEqual(40);
+      expect(fit.height).toBeGreaterThanOrEqual(48);
     }
     await page.locator(".settingsTabs[role='tablist'] button", { hasText: "Данные" }).click();
     await expect(page.locator(".settingsTabs[role='tablist'] button", { hasText: "Данные" })).toHaveAttribute("aria-selected", "true");

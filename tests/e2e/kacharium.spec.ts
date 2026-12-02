@@ -1045,3 +1045,102 @@ test.describe("offline app shell", () => {
     }
   });
 });
+
+test.describe("cosmetics after QA v1.11", () => {
+  test("the offline screen reloads by itself when the network comes back", async ({ page, context }, info) => {
+    test.skip(info.project.name !== "chromium", "офлайн сервис-воркера — один движок");
+    test.setTimeout(90_000);
+    const dir = `${SHOTS}/offline-retry`;
+    fs.mkdirSync(dir, { recursive: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seed(page, {});
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+    await expect.poll(() => page.evaluate(async () => Boolean(await caches.match("/offline")))).toBe(true);
+    await context.setOffline(true);
+    try {
+      await page.goto("/journal/workouts/not-cached");
+      await expect(page.locator(".offlinePage")).toBeVisible();
+      await page.screenshot({ path: `${dir}/1-offline.png` });
+    } finally {
+      await context.setOffline(false);
+    }
+    // Без клика по «Повторить»: событие online само перезагружает исходный адрес.
+    await expect(page.locator(".offlinePage")).toHaveCount(0, { timeout: 10_000 });
+    await expect(page).toHaveURL(/\/journal\/workouts\/not-cached$/);
+    await expect(page.getByText("Запись не найдена.")).toBeVisible();
+    await page.screenshot({ path: `${dir}/2-online.png` });
+  });
+
+  for (const width of [1024, 1280, 1920]) test(`/pro fills the content column like Today at ${width}px`, async ({ page }, info) => {
+    test.skip(info.project.name !== "chromium", "вьюпорт задаётся здесь");
+    await page.setViewportSize({ width, height: 900 });
+    await seed(page, {});
+    const column = async (selector: string) => page.locator(selector).first().evaluate((node) => { const box = node.getBoundingClientRect(); return { left: Math.round(box.left), right: Math.round(box.right) }; });
+    await page.goto("/today");
+    const today = await column("main.shell > :first-child");
+    await page.goto("/pro");
+    const pro = await column(".proPage .paywall");
+    expect(Math.abs(pro.left - today.left), "левый край как у «Сегодня»").toBeLessThanOrEqual(2);
+    expect(Math.abs(pro.right - today.right), "правый край как у «Сегодня»").toBeLessThanOrEqual(2);
+  });
+
+  test("profile at 360x640: section tabs are not cramped and a long email is cut with an ellipsis and a title", async ({ page }, info) => {
+    test.skip(info.project.name !== "chromium", "вьюпорт задаётся здесь");
+    await page.setViewportSize({ width: 360, height: 640 });
+    await seed(page, {});
+    await page.goto("/settings");
+    const tabs = page.locator(".settingsTabs[role='tablist'] button");
+    await expect(tabs).toHaveCount(4);
+    for (let index = 0; index < 4; index += 1) {
+      const fit = await tabs.nth(index).evaluate((node) => {
+        const range = document.createRange(); range.selectNodeContents(node);
+        const text = range.getBoundingClientRect(); const box = node.getBoundingClientRect();
+        return { spare: box.width - text.width, height: box.height, overflow: node.scrollWidth > node.clientWidth };
+      });
+      expect(fit.overflow, `таб ${index + 1} без переполнения`).toBe(false);
+      expect(fit.spare, `таб ${index + 1}: у текста есть поля`).toBeGreaterThanOrEqual(16);
+      expect(fit.height).toBeGreaterThanOrEqual(40);
+    }
+    await page.locator(".settingsTabs[role='tablist'] button", { hasText: "Данные" }).click();
+    await expect(page.locator(".settingsTabs[role='tablist'] button", { hasText: "Данные" })).toHaveAttribute("aria-selected", "true");
+    const email = page.locator(".accountText strong");
+    await email.evaluate((node) => { node.textContent = "konstantin.konstantinopolsky@example-mail.com"; });
+    const cut = await email.evaluate((node) => {
+      const style = getComputedStyle(node); const card = node.closest(".accountCard")!.getBoundingClientRect(); const box = node.getBoundingClientRect();
+      return { ellipsis: style.textOverflow === "ellipsis" && style.whiteSpace === "nowrap", clipped: node.scrollWidth > node.clientWidth, inside: box.right <= card.right };
+    });
+    expect(cut).toEqual({ ellipsis: true, clipped: true, inside: true });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+
+  test("«Открыть в журнале» from the summary always opens that workout's journal record", async ({ page }) => {
+    test.setTimeout(90_000);
+    // Любая вспышка «Запись не найдена» по дороге — ошибка.
+    await page.addInitScript(() => {
+      (window as unknown as { notFoundSeen: boolean }).notFoundSeen = false;
+      new MutationObserver(() => { if (document.body?.innerText.includes("Запись не найдена")) (window as unknown as { notFoundSeen: boolean }).notFoundSeen = true; })
+        .observe(document, { childList: true, subtree: true, characterData: true });
+    });
+    await seed(page, { history: true });
+    for (const round of [1, 2]) {
+      await startWorkout(page);
+      const skip = page.getByRole("button", { name: "Пропустить отсчёт" });
+      if (await skip.isVisible({ timeout: 1500 }).catch(() => false)) await skip.click();
+      await recordSet(page, String(5 + round));
+      await finishEarly(page);
+      const sessionId = page.url().match(/\/workout\/([^/]+)\/summary/)![1];
+      await page.getByRole("link", { name: "Открыть в журнале" }).click();
+      await expect(page).toHaveURL(new RegExp(`/journal/workouts/${sessionId}$`));
+      await expect(page.locator(".journalWorkout")).toBeVisible();
+      await expect(page.getByText(/Эта тренировка ещё идёт/)).toHaveCount(0);
+      await expect(page.locator(".journalWorkout")).toContainText(`× ${5 + round}`);
+      expect(await page.evaluate(() => (window as unknown as { notFoundSeen: boolean }).notFoundSeen), `круг ${round}: без «Запись не найдена»`).toBe(false);
+      // Прямая ссылка после перезагрузки — та же запись.
+      await page.reload();
+      await expect(page.locator(".journalWorkout")).toContainText(`× ${5 + round}`);
+      expect(await page.evaluate(() => (window as unknown as { notFoundSeen: boolean }).notFoundSeen)).toBe(false);
+    }
+  });
+});

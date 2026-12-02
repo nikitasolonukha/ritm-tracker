@@ -208,7 +208,7 @@ export default function SettingsPage() {
     <section className="accountCard">
       <span className="accountAvatar" aria-hidden="true">{(email ?? "Р").slice(0, 1).toUpperCase()}</span>
       <div className="accountText">
-        <strong>{email ?? (userId === "demo" ? "Демо-режим" : "Аккаунт")}</strong>
+        <strong title={email}>{email ?? (userId === "demo" ? "Демо-режим" : "Аккаунт")}</strong>
         <small role="status">{syncStatus === "idle" ? "Изменения сохранены" : syncStatus === "syncing" || syncStatus === "dirty" ? "Сохраняем изменения…" : syncStatus === "loading" ? "Загружаем данные…" : "Изменения на этом устройстве"}</small>
       </div>
       <span className="accountVersion">v{process.env.NEXT_PUBLIC_APP_VERSION}</span>

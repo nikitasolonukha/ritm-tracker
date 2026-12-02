@@ -58,9 +58,11 @@ export default function JournalWorkoutPage({ params }: { params: Promise<{ sessi
   const [editing, setEditing] = useState<{ exerciseId: string; setId: string; index: number } | null>(null);
   useEffect(() => { void params.then(({ sessionId }) => setRouteSessionId(sessionId)); }, [params]);
   useEffect(() => { additionForm.current?.querySelector("input")?.focus(); }, [addition?.id]);
-  if (!state) return <main className="shell"><p>Загружаю запись…</p></main>;
+  // Пока адрес не прочитан, не показываем «Запись не найдена» — это была вспышка при каждом переходе.
+  if (!state || !routeSessionId) return <main className="shell"><p>Загружаю запись…</p></main>;
   const sessions = (state as SessionTrackerState).workoutSessions ?? [];
-  const session = sessions.find((item) => item.id === routeSessionId || item.workoutId === routeSessionId);
+  // Сначала точное совпадение по id сессии, затем старые ссылки по id тренировки.
+  const session = sessions.find((item) => item.id === routeSessionId) ?? sessions.find((item) => item.workoutId === routeSessionId);
   const workout = state.workouts.find((item) => item.id === (session?.workoutId ?? routeSessionId));
   if (!workout) return <main className="shell"><Link className="backLink" href="/journal"><ArrowLeft size={18} /> Журнал</Link><p>Запись не найдена.</p></main>;
   if (session?.status === "active" || state.activeWorkoutId === workout.id) return <main className="shell appPage"><Link className="backLink" href="/journal"><ArrowLeft size={18} /> Журнал</Link><h1>{workout.title}</h1><p>Эта тренировка ещё идёт.</p><Link className="btn btn-primary" href={session ? `/workout/${session.id}` : "/workouts"}>Продолжить тренировку</Link></main>;

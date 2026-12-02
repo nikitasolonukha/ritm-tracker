@@ -32,7 +32,7 @@ export default function WorkoutSummaryPage({ params }: { params: Promise<{ sessi
   const prepareRef = useRef<(() => Promise<Blob>) | null>(null);
   const loaded = Boolean(state);
   useEffect(() => { void prepareRef.current?.().catch(() => undefined); }, [routeSessionId, loaded]);
-  if (!state) return <main className="shell"><p>Загружаю результат…</p></main>;
+  if (!state || !routeSessionId) return <main className="shell"><p>Загружаю результат…</p></main>;
   const sessionState = state as SessionTrackerState;
   const session = sessionState.workoutSessions?.find((item) => item.id === routeSessionId);
   const workout = session && sessionState.workouts.find((item) => item.id === session.workoutId);
@@ -97,7 +97,7 @@ export default function WorkoutSummaryPage({ params }: { params: Promise<{ sessi
       <Button icon={Share2} block disabled={shareState === "working"} onClick={() => void share()}>{shareState === "working" ? "Готовлю картинку…" : "Поделиться картинкой"}</Button>
       {shareState === "downloaded" && <Toast text="Картинка сохранена" onDone={hideToast} />}
       {shareState === "failed" && <p className="wkError" role="alert">Не получилось собрать картинку. Попробуйте ещё раз.</p>}
-      <LinkButton href={`/journal/workouts/${workout.id}`} icon={Dumbbell} block>Открыть в журнале</LinkButton>
+      <LinkButton href={`/journal/workouts/${session.id}`} icon={Dumbbell} block>Открыть в журнале</LinkButton>
     </div>
   </main>;
 }

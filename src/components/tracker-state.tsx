@@ -6,6 +6,7 @@ import { backupSyncConflict, clearSyncWriteIntent, getStorageKey, migrateState, 
 import { OFFLINE_SAVED_TEXT, acknowledgeSavedHabits, canSkipPoll, confirmedSyncWrite, syncErrorText, decideLostPutResponse, decideSyncDirection, prepareSyncPayload, syncFingerprint, type SyncWriteIntent } from "@/lib/sync";
 import { mergeBackup, previewBackup } from "@/lib/backup";
 import { setServiceWorkerAccount } from "@/lib/pwa";
+import { isOfflineFallbackShown, readLastAccount, resolveAccountId, writeLastAccount } from "@/lib/offline-account";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -144,6 +145,7 @@ function useTrackerStateInternal(demoMode: boolean): TrackerStore {
           if (!persist(migrateState(remote.payload!))) throw new Error("Не удалось сохранить серверную копию на устройстве.");
           checkpoint(remote.payload!, revision);
           empty.current = false;
+          if (alive.current && account.current === syncAccount && !again.current) setSyncStatus("idle");
           await deliverCommands(current.current!, syncAccount);
           if (!alive.current || account.current !== syncAccount) return;
           continue;
@@ -151,6 +153,7 @@ function useTrackerStateInternal(demoMode: boolean): TrackerStore {
         if (direction === "same") {
           checkpoint(remote.payload!, revision);
           empty.current = false;
+          if (alive.current && account.current === syncAccount && !again.current) setSyncStatus("idle");
           await deliverCommands(snapshot, syncAccount);
           if (!alive.current || account.current !== syncAccount) return;
           if (current.current) {
@@ -247,10 +250,16 @@ function useTrackerStateInternal(demoMode: boolean): TrackerStore {
       if (demoMode) id = "demo";
       else {
         const client = createClient();
-        const verified = navigator.onLine ? await client.auth.getUser() : { data: { user: (await client.auth.getSession()).data.session?.user }, error: null };
+        // Без сети (или при сбое связи) не разлогиниваем: открываем локальную сессию и данные этого устройства.
+        const resolved = await resolveAccountId({
+          online: navigator.onLine,
+          getUser: async () => { const { data, error } = await client.auth.getUser(); return { user: data.user, error }; },
+          getSession: async () => ({ user: (await client.auth.getSession()).data.session?.user }),
+          lastAccount: readLastAccount,
+        });
         if (!alive.current) return;
-        if (verified.error && !navigator.onLine) id = (await client.auth.getSession()).data.session?.user.id;
-        else id = verified.data.user?.id;
+        id = resolved.id;
+        if (resolved.verified) writeLastAccount(id);
         if (!id) { setStorageError("Войдите, чтобы открыть свои данные."); setSyncStatus("error"); return; }
       }
       if (!alive.current) return;
@@ -285,6 +294,7 @@ function useTrackerStateInternal(demoMode: boolean): TrackerStore {
     let subscription: { unsubscribe: () => void } | undefined;
     if (!demoMode && isSupabaseConfigured) subscription = createClient().auth.onAuthStateChange((event, session) => {
       if (account.current && (event === "SIGNED_OUT" || (session?.user.id && session.user.id !== account.current))) {
+        writeLastAccount(undefined);
         ready.current = false; current.current = null; account.current = undefined; setState(null); setServiceWorkerAccount();
         window.location.assign("/login");
       }
@@ -343,7 +353,7 @@ function useTrackerStateInternal(demoMode: boolean): TrackerStore {
 
 export function TrackerProvider({ children, demoMode = false }: { children: React.ReactNode; demoMode?: boolean }) {
   const store = useTrackerStateInternal(demoMode);
-  return <TrackerContext.Provider value={store}>{!store.state && store.storageError ? <main className="shell"><h1>Не удалось открыть Ритм</h1><p role="alert">{store.storageError}</p><button className="secondary" onClick={() => window.location.reload()}>Повторить</button><Link className="primary" href="/login">Войти</Link></main> : children}</TrackerContext.Provider>;
+  return <TrackerContext.Provider value={store}>{!store.state && store.storageError && !isOfflineFallbackShown() ? <main className="shell"><h1>Не удалось открыть Ритм</h1><p role="alert">{store.storageError}</p><button className="secondary" onClick={() => window.location.reload()}>Повторить</button><Link className="primary" href="/login">Войти</Link></main> : children}</TrackerContext.Provider>;
 }
 export function useTrackerState() {
   const store = useContext(TrackerContext);

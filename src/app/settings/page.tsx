@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useTrackerState } from "@/components/tracker-state";
 import { createClient } from "@/lib/supabase/client";
 import { setServiceWorkerAccount } from "@/lib/pwa";
+import { writeLastAccount } from "@/lib/offline-account";
 import type { SessionTrackerState } from "@/lib/workout-session";
 import { formatRest, getLocalDate, restOptionsSec, russianWord, type ExerciseSet } from "@/lib/tracker";
 import { SettingsInput } from "@/components/settings-input";
@@ -191,6 +192,7 @@ export default function SettingsPage() {
     try {
       const { error } = await createClient().auth.signOut({ scope: "local" });
       if (error) { setSignOutError("Не удалось выйти. Попробуйте снова."); return; }
+      writeLastAccount(undefined);
       setServiceWorkerAccount();
       window.location.assign("/login");
     } catch { setSignOutError("Не удалось выйти. Проверьте соединение."); }

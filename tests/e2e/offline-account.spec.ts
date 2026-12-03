@@ -181,10 +181,12 @@ for (const width of [360, 390]) test(`«отправляем на сервер»
   for (let index = 0; index < await inputs.count(); index += 1) await inputs.nth(index).fill("8");
   // Время появления и исчезновения статуса пишет сама страница.
   await page.evaluate(() => {
-    const marks = { shown: 0, hidden: 0 };
+    const marks = { shown: 0, hidden: 0, shows: 0, wasVisible: false };
     (window as unknown as { sendingMarks: typeof marks }).sendingMarks = marks;
     new MutationObserver(() => {
       const visible = Array.from(document.querySelectorAll(".wkHint[role='status']")).some((node) => node.textContent?.includes("отправляем"));
+      if (visible && !marks.wasVisible) marks.shows += 1;
+      marks.wasVisible = visible;
       if (visible && !marks.shown) marks.shown = Date.now();
       if (!visible && marks.shown && !marks.hidden) marks.hidden = Date.now();
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
@@ -198,7 +200,10 @@ for (const width of [360, 390]) test(`«отправляем на сервер»
   expect(confirmed.length, "статус погас после подтверждения сервера, а не раньше").toBeGreaterThan(0);
   const afterConfirm = marks.hidden - confirmed[confirmed.length - 1];
   const fromTap = marks.hidden - tapped;
-  console.log(`[sending ${width}] после ответа сервера ${afterConfirm} мс, от нажатия ${fromTap} мс`);
+  await page.waitForTimeout(1800);
+  const after = await page.evaluate(() => (window as unknown as { sendingMarks: { shows: number } }).sendingMarks);
+  const firstPut = server.putsDone.slice(putsBefore)[0];
+  console.log(`[sending ${width}] после первого ответа ${marks.hidden - firstPut} мс, от нажатия ${fromTap} мс, PUT на подход: ${server.putsDone.length - putsBefore}, статус показан раз: ${after.shows}`);
   expect(afterConfirm, "гаснет сразу после ответа сервера").toBeLessThan(300);
   expect(fromTap, "от нажатия до «сохранено на сервере»").toBeLessThan(1000);
   // Медленные команды таймера статус не возвращают.
@@ -275,4 +280,48 @@ test("«Нет связи…» and «Повторить синхронизаци
   } finally {
     await context.setOffline(false);
   }
+});
+
+test("a second change during the save (+30 s right after «Записать») does not hold «отправляем» until the second PUT", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await signIn(context);
+  const server = await mockServer(context);
+  await openAccount(page);
+  server.options.latency = 350;
+  await page.goto("/today");
+  await page.getByRole("button", { name: /Начать тренировку/ }).click();
+  const anyway = page.getByRole("button", { name: "Всё равно начать" });
+  if (await anyway.isVisible({ timeout: 1500 }).catch(() => false)) await anyway.click();
+  await expect(page.locator(".workoutProgress")).toBeVisible({ timeout: 15_000 });
+  const skip = page.getByRole("button", { name: "Пропустить отсчёт" });
+  if (await skip.isVisible({ timeout: 1500 }).catch(() => false)) await skip.click();
+  const status = page.locator(".wkHint[role='status']", { hasText: "отправляем" });
+  await expect(status).toHaveCount(0, { timeout: 15_000 });
+  await page.waitForTimeout(2500);
+  const inputs = page.locator(".repsControl input");
+  for (let index = 0; index < await inputs.count(); index += 1) await inputs.nth(index).fill("8");
+  await page.evaluate(() => {
+    const marks = { shown: 0, hidden: 0 };
+    (window as unknown as { sendingMarks: typeof marks }).sendingMarks = marks;
+    new MutationObserver(() => {
+      const visible = Array.from(document.querySelectorAll(".wkHint[role='status']")).some((node) => node.textContent?.includes("отправляем"));
+      if (visible && !marks.shown) marks.shown = Date.now();
+      if (!visible && marks.shown && !marks.hidden) marks.hidden = Date.now();
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+  const putsBefore = server.putsDone.length;
+  const tapped = Date.now();
+  await page.getByRole("button", { name: /^Записать/ }).click();
+  // Пока первая отправка в пути — ещё одно изменение: отдых +30 с.
+  await page.waitForTimeout(120);
+  await page.getByRole("button", { name: "+30 с" }).first().click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { sendingMarks: { hidden: number } }).sendingMarks.hidden), { timeout: 10_000 }).toBeGreaterThan(0);
+  const marks = await page.evaluate(() => (window as unknown as { sendingMarks: { shown: number; hidden: number } }).sendingMarks);
+  await expect.poll(() => server.putsDone.length - putsBefore, { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
+  const [firstPut, secondPut] = server.putsDone.slice(putsBefore);
+  console.log(`[sending two puts] PUT на подход: ${server.putsDone.length - putsBefore}, статус погас через ${marks.hidden - firstPut} мс после первого ответа (второй ответ ещё через ${secondPut - firstPut} мс), от нажатия ${marks.hidden - tapped} мс`);
+  expect(marks.hidden - firstPut, "гаснет после первого ответа").toBeLessThan(300);
+  expect(marks.hidden, "не ждёт второй отправки").toBeLessThan(secondPut);
+  expect(marks.hidden - tapped).toBeLessThan(1000);
 });

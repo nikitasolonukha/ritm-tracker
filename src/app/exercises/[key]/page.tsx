@@ -54,8 +54,14 @@ function useServerReach(enabled: boolean, key: string) {
     window.addEventListener("pageshow", check);
     window.addEventListener("focus", check);
     document.addEventListener("visibilitychange", onVisible);
+    // Событие offline иногда теряется (эмуляция сети в DevTools, заморозка вкладки): пока на экране «не найдено»,
+    // раз в секунду сверяемся с navigator.onLine — это без запросов к серверу.
+    const watch = window.setInterval(() => {
+      if (!navigator.onLine) setReach((previous) => (previous.key === key && previous.value === "online" ? { key, value: "offline" } : previous));
+    }, 1000);
     return () => {
       live = false;
+      window.clearInterval(watch);
       // Следующая проверка (другой адрес или снова «нет упражнения») начнётся с чистого листа.
       setReach({ key: "", value: "checking" });
       window.removeEventListener("offline", check); window.removeEventListener("online", check);

@@ -196,7 +196,7 @@ test.describe("workout player", () => {
     const load = (src: string) => page.evaluate((url) => new Promise<number>((resolve) => { const img = new Image(); img.onload = () => resolve(img.naturalWidth); img.onerror = () => resolve(0); img.src = url; }), src);
     expect(await load("/brand/coach/coach-flex@512.webp")).toBe(512);
     // Cache-first: после первого запроса файл лежит в публичном кеше сервис-воркера.
-    await expect.poll(() => page.evaluate(async () => Boolean(await (await caches.open("ritm-public-v13")).match("/brand/coach/coach-flex@512.webp")))).toBe(true);
+    await expect.poll(() => page.evaluate(async () => Boolean(await (await caches.open("ritm-public-v14")).match("/brand/coach/coach-flex@512.webp")))).toBe(true);
     await context.setOffline(true);
     expect(await load("/brand/coach/coach-flex@512.webp"), "Качарий без сети").toBe(512);
     const skip = page.getByRole("button", { name: "Пропустить отсчёт" });
@@ -205,7 +205,7 @@ test.describe("workout player", () => {
     // Отдых пошёл: вверху он в кольце, кнопки отдыха под кольцом.
     await expect(page.locator(".wkRestControls")).toBeVisible();
     await page.getByRole("button", { name: "Пропустить отдых" }).click();
-    expect(await page.evaluate(async () => (await caches.keys()).filter((key) => key.startsWith("ritm-public-")))).toEqual(["ritm-public-v13"]);
+    expect(await page.evaluate(async () => (await caches.keys()).filter((key) => key.startsWith("ritm-public-")))).toEqual(["ritm-public-v14"]);
     await context.setOffline(false);
   });
 });

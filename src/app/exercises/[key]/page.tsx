@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, Dumbbell, Trophy } from "lucide-react";
 import { AppNav } from "@/components/app-nav";
@@ -23,18 +24,46 @@ function decode(value: string | string[] | undefined) {
   try { return decodeURIComponent(raw); } catch { return raw; }
 }
 
+/**
+ * «Упражнение не найдено» можно сказать только при живом сервере: без сети на устройстве может просто не быть данных.
+ * navigator.onLine бывает неточным, поэтому спрашиваем сервер сам и перепроверяем, когда сеть пропадает или возвращается.
+ */
+function useServerReach(enabled: boolean) {
+  const [reach, setReach] = useState<"checking" | "online" | "offline">("checking");
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    let attempt = 0;
+    const check = () => {
+      const current = ++attempt;
+      if (!navigator.onLine) { setReach("offline"); return; }
+      setReach("checking");
+      fetch(window.location.href, { method: "HEAD", cache: "no-store", redirect: "manual" })
+        .then(() => { if (live && current === attempt) setReach(navigator.onLine ? "online" : "offline"); })
+        .catch(() => { if (live && current === attempt) setReach("offline"); });
+    };
+    check();
+    window.addEventListener("offline", check);
+    window.addEventListener("online", check);
+    return () => { live = false; window.removeEventListener("offline", check); window.removeEventListener("online", check); };
+  }, [enabled]);
+  return reach;
+}
+
 export default function ExercisePage() {
   const key = decode(useParams<{ key: string }>().key);
   const { state } = useTrackerState();
+  const entry = state ? buildExerciseLibrary(state as SessionTrackerState).find((item) => item.key === key) : undefined;
+  const reach = useServerReach(Boolean(state) && !entry);
   if (!state) return <main className="shell"><p className="muted">Загружаю упражнение…</p></main>;
   const sessionState = state as SessionTrackerState;
-  const entry = buildExerciseLibrary(sessionState).find((item) => item.key === key);
   const sessions = getExerciseSessions(sessionState, key);
   const records = getExerciseRecords(sessions);
   const series = getExerciseSeries(sessions);
   const back = <Link className="backLink" href="/exercises"><ArrowLeft size={18} />Упражнения</Link>;
   // Без сети экран мог открыться не своими данными (первый переход после перезагрузки) — честно говорим «Нет сети».
-  if (!entry && typeof navigator !== "undefined" && !navigator.onLine) return <OfflineScreen />;
+  if (!entry && reach === "offline") return <OfflineScreen />;
+  if (!entry && reach === "checking") return <main className="shell"><p className="muted">Загружаю упражнение…</p></main>;
   if (!entry) return <main className="shell appPage">{back}<EmptyState title="Упражнение не найдено">Оно могло быть переименовано или удалено из программ.</EmptyState><AppNav active="progress" /></main>;
   const kg = (value: number) => value.toLocaleString("ru-RU", { maximumFractionDigits: 1 });
   const onlyThis = historyWorkouts(sessionState).map((workout) => ({ ...workout, exercises: workout.exercises.filter((item) => exerciseKey(item.name) === key) }));

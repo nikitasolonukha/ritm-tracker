@@ -102,6 +102,8 @@ export function ExerciseDemo({ name, size = 160, fallback, priority }: { name: s
   const playable = Boolean(demo && (demo.webm || demo.mp4) && !reduced);
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
+  // Картинка не загрузилась (например, без сети и не в кеше) — рисуем фигуру, а не битую иконку.
+  const [broken, setBroken] = useState(false);
   // Видео начинает грузиться только в зоне видимости (preload="none" + play по IntersectionObserver).
   useEffect(() => {
     const element = video.current;
@@ -110,11 +112,11 @@ export function ExerciseDemo({ name, size = 160, fallback, priority }: { name: s
     observer.observe(element);
     return () => observer.disconnect();
   }, [playable, demo?.key]);
-  if (demo && playable) {
+  if (demo && playable && !broken) {
     // Постер лежит картинкой под видео: виден, даже если браузер не умеет ни webm, ни mp4.
     return <span className="exerciseDemo hasVideo" style={{ width: size, height: size }} aria-hidden="true">
       {/* eslint-disable-next-line @next/next/no-img-element -- постер фиксированного размера */}
-      {demo.poster && !playing ? <img src={demo.poster} width={size} height={size} alt="" decoding="async" {...loadingProps(priority)} /> : null}
+      {demo.poster && !playing ? <img src={demo.poster} width={size} height={size} alt="" decoding="async" onError={() => setBroken(true)} {...loadingProps(priority)} /> : null}
       <video ref={video} width={size} height={size} muted playsInline loop preload="none" poster={demo.poster} data-demo={demo.key} onPlaying={() => setPlaying(true)}>
         {demo.webm ? <source src={demo.webm} type="video/webm" /> : null}
         {demo.mp4 ? <source src={demo.mp4} type="video/mp4" /> : null}
@@ -122,10 +124,10 @@ export function ExerciseDemo({ name, size = 160, fallback, priority }: { name: s
     </span>;
   }
   // Нет видео или «уменьшить движение»: только постер.
-  if (demo?.poster) {
+  if (demo?.poster && !broken) {
     return <span className="exerciseDemo" style={{ width: size, height: size }} aria-hidden="true">
       {/* eslint-disable-next-line @next/next/no-img-element -- постер фиксированного размера */}
-      <img src={demo.poster} width={size} height={size} alt="" decoding="async" data-demo={demo.key} {...loadingProps(priority)} />
+      <img src={demo.poster} width={size} height={size} alt="" decoding="async" data-demo={demo.key} onError={() => setBroken(true)} {...loadingProps(priority)} />
     </span>;
   }
   const pose = figurePoseForName(name);

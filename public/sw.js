@@ -8,12 +8,13 @@ const BRAND_IMAGES = [
   ...["squat", "pushup", "crunch", "rest", "skip", "empty", "cheer"].map((pose) => `/brand/figure/figure-${pose}.webp`),
   ...["flex", "point", "record", "crossed", "wave", "thumbs"].map((pose) => `/brand/coach/coach-${pose}@512.webp`),
   "/brand/scene/gym.webp", "/brand/scene/gym-wide.webp",
+  ...["squat", "pushup", "plank", "crunch", "bicycle", "lunge", "glute-bridge", "pullup", "bench-press", "bent-row", "overhead-press", "burpee"].map((key) => `/brand/demos/${key}.webp`),
 ];
 const PUBLIC_SHELL = ["/login", OFFLINE_PAGE, "/manifest.webmanifest", "/icon.svg", "/favicon.ico", ...BRAND_IMAGES];
 // Основные экраны: кешируются для аккаунта сразу после входа, чтобы открываться без сети с данными из локального хранилища.
 // Плеер — одна оболочка на все тренировки: id тренировки страница берёт из адреса.
 const WORKOUT_SHELL = "/workout/offline-shell";
-const ACCOUNT_ROUTES = ["/today", "/workouts", "/progress", "/journal", "/calendar", "/exercises", "/settings", WORKOUT_SHELL];
+const ACCOUNT_ROUTES = ["/today", "/workouts", "/progress", "/journal", "/calendar", "/exercises", "/settings", "/pro", WORKOUT_SHELL];
 const PRECACHE_EVERY_MS = 10 * 60 * 1000;
 const lastPrecache = new Map();
 let activeAccountId;
@@ -27,7 +28,7 @@ function isStaticAsset(request) {
 }
 
 function isPrivatePage(path) {
-  return ["/today", "/workouts", "/settings", "/progress", "/journal", "/journal/import", "/exercises", "/calendar"].includes(path)
+  return ["/today", "/workouts", "/settings", "/progress", "/journal", "/journal/import", "/exercises", "/calendar", "/pro"].includes(path)
     || ["/workout/", "/workouts/templates/", "/journal/workouts/", "/exercises/"].some((prefix) => path.startsWith(prefix));
 }
 

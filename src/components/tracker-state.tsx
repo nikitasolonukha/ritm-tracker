@@ -58,6 +58,8 @@ function useTrackerStateInternal(demoMode: boolean): TrackerStore {
   const rejected = useRef(false);
   /** Последняя неудачная сверка была из-за связи: пропущенная сверка должна снять «нет связи». */
   const offlineNotice = useRef(false);
+  /** На этой странице уже была полная сверка с сервером (версия и предложение старых записей проверены). */
+  const remoteSeen = useRef(false);
   const lastRaw = useRef<string | null>(null);
   useEffect(() => { if (userId) setServiceWorkerAccount(userId); }, [pathname, userId]);
 
@@ -118,49 +120,62 @@ function useTrackerStateInternal(demoMode: boolean): TrackerStore {
     const syncAccount = account.current;
     setSyncStatus("syncing");
     try {
+      // На 409 при быстром сохранении — повтор полной сверкой (как было всегда).
+      let fullCheck = false;
       do {
         again.current = false;
-        const response = await request("/api/sync");
-        if (!response.ok) throw new Error("Сервер временно недоступен. Данные сохранены на устройстве.");
-        const remote = await response.json() as { payload?: TrackerState | null; version?: number; legacyImportAllowed?: boolean };
-        if (!alive.current || account.current !== syncAccount) return;
-        legacyAllowed.current = remote.legacyImportAllowed === true;
-        if (legacyAllowed.current) {
-          const legacy = readStateSafely();
-          const fingerprint = legacy.status === "loaded" ? syncFingerprint(legacy.state) : "";
-          if (shouldShowLegacyOffer(legacy.status === "loaded", fingerprint, readLegacyOffer(syncAccount))) setLegacyState(legacy.state);
-          else setLegacyState(undefined);
-        } else setLegacyState(undefined);
-        const snapshot = current.current!;
-        const revision = remote.version ?? 0;
-        // The previous page may have committed its PUT without receiving the response.
-        if (confirmedSyncWrite(writeIntent.current, remote)) {
-          checkpoint(remote.payload!, revision);
-          if (!clearSyncWriteIntent(syncAccount, writeIntent.current!)) throw new Error("Не удалось сохранить подтверждение отправки.");
-          writeIntent.current = undefined;
-        }
-        const direction = decideSyncDirection(snapshot, remote.payload, base.current, empty.current);
-        if (direction === "conflict") { conflict(remote.payload!, revision); return; }
-        if (direction === "download") {
-          if (!persist(migrateState(remote.payload!))) throw new Error("Не удалось сохранить серверную копию на устройстве.");
-          checkpoint(remote.payload!, revision);
-          empty.current = false;
-          if (alive.current && account.current === syncAccount && !again.current) setSyncStatus("idle");
-          await deliverCommands(current.current!, syncAccount);
+        // Быстрое сохранение: на устройстве подтверждённая сервером версия (сверка уже была на этой странице), отправка
+        // не висит, есть свои изменения — сохраняем сразу, без запроса текущей версии. Сервер сверяет номер версии сам:
+        // если на нём уже другая, ответит 409, и тогда делаем полную сверку с решением, как раньше.
+        const known = account.current ? readSyncCheckpoint(syncAccount) : undefined;
+        const fast = !fullCheck && remoteSeen.current && !writeIntent.current && !empty.current && known !== undefined && base.current === known.fingerprint && syncFingerprint(current.current!) !== known.fingerprint;
+        let snapshot: TrackerState;
+        let revision: number;
+        if (fast) { snapshot = current.current!; revision = known!.revision; }
+        else {
+          const response = await request("/api/sync");
+          if (!response.ok) throw new Error("Сервер временно недоступен. Данные сохранены на устройстве.");
+          const remote = await response.json() as { payload?: TrackerState | null; version?: number; legacyImportAllowed?: boolean };
           if (!alive.current || account.current !== syncAccount) return;
-          continue;
-        }
-        if (direction === "same") {
-          checkpoint(remote.payload!, revision);
-          empty.current = false;
-          if (alive.current && account.current === syncAccount && !again.current) setSyncStatus("idle");
-          await deliverCommands(snapshot, syncAccount);
-          if (!alive.current || account.current !== syncAccount) return;
-          if (current.current) {
-            const prepared: TrackerState = acknowledgeSavedHabits(current.current, snapshot);
-            if (prepared !== current.current && !persist(prepared)) throw new Error("Не удалось обновить очередь.");
+          remoteSeen.current = true;
+          legacyAllowed.current = remote.legacyImportAllowed === true;
+          if (legacyAllowed.current) {
+            const legacy = readStateSafely();
+            const fingerprint = legacy.status === "loaded" ? syncFingerprint(legacy.state) : "";
+            if (shouldShowLegacyOffer(legacy.status === "loaded", fingerprint, readLegacyOffer(syncAccount))) setLegacyState(legacy.state);
+            else setLegacyState(undefined);
+          } else setLegacyState(undefined);
+          snapshot = current.current!;
+          revision = remote.version ?? 0;
+          // The previous page may have committed its PUT without receiving the response.
+          if (confirmedSyncWrite(writeIntent.current, remote)) {
+            checkpoint(remote.payload!, revision);
+            if (!clearSyncWriteIntent(syncAccount, writeIntent.current!)) throw new Error("Не удалось сохранить подтверждение отправки.");
+            writeIntent.current = undefined;
           }
-          continue;
+          const direction = decideSyncDirection(snapshot, remote.payload, base.current, empty.current);
+          if (direction === "conflict") { conflict(remote.payload!, revision); return; }
+          if (direction === "download") {
+            if (!persist(migrateState(remote.payload!))) throw new Error("Не удалось сохранить серверную копию на устройстве.");
+            checkpoint(remote.payload!, revision);
+            empty.current = false;
+            if (alive.current && account.current === syncAccount && !again.current) setSyncStatus("idle");
+            await deliverCommands(current.current!, syncAccount);
+            if (!alive.current || account.current !== syncAccount) return;
+            continue;
+          }
+          if (direction === "same") {
+            checkpoint(remote.payload!, revision);
+            empty.current = false;
+            if (alive.current && account.current === syncAccount && !again.current) setSyncStatus("idle");
+            await deliverCommands(snapshot, syncAccount);
+            if (!alive.current || account.current !== syncAccount) return;
+            if (current.current) {
+              const prepared: TrackerState = acknowledgeSavedHabits(current.current, snapshot);
+              if (prepared !== current.current && !persist(prepared)) throw new Error("Не удалось обновить очередь.");
+            }
+            continue;
+          }
         }
         const payload = prepareSyncPayload(snapshot);
         const intent = { expectedRevision: revision, fingerprint: syncFingerprint(payload) };
@@ -184,6 +199,14 @@ function useTrackerStateInternal(demoMode: boolean): TrackerStore {
           savedRevision = decision.revision;
         }
         if (!alive.current || account.current !== syncAccount) return;
+        if (put?.status === 409 && fast) {
+          // На сервере уже другая версия: отменяем намерение и повторяем полной сверкой.
+          if (!clearSyncWriteIntent(syncAccount, intent)) throw new Error("Не удалось сохранить подтверждение отправки.");
+          writeIntent.current = undefined;
+          fullCheck = true;
+          again.current = true;
+          continue;
+        }
         if (put?.status === 409) {
           const other = await put.json();
           if (!alive.current || account.current !== syncAccount) return;

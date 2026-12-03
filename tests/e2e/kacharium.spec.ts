@@ -196,7 +196,7 @@ test.describe("workout player", () => {
     const load = (src: string) => page.evaluate((url) => new Promise<number>((resolve) => { const img = new Image(); img.onload = () => resolve(img.naturalWidth); img.onerror = () => resolve(0); img.src = url; }), src);
     expect(await load("/brand/coach/coach-flex@512.webp")).toBe(512);
     // Cache-first: после первого запроса файл лежит в публичном кеше сервис-воркера.
-    await expect.poll(() => page.evaluate(async () => Boolean(await (await caches.open("ritm-public-v12")).match("/brand/coach/coach-flex@512.webp")))).toBe(true);
+    await expect.poll(() => page.evaluate(async () => Boolean(await (await caches.open("ritm-public-v13")).match("/brand/coach/coach-flex@512.webp")))).toBe(true);
     await context.setOffline(true);
     expect(await load("/brand/coach/coach-flex@512.webp"), "Качарий без сети").toBe(512);
     const skip = page.getByRole("button", { name: "Пропустить отсчёт" });
@@ -205,7 +205,7 @@ test.describe("workout player", () => {
     // Отдых пошёл: вверху он в кольце, кнопки отдыха под кольцом.
     await expect(page.locator(".wkRestControls")).toBeVisible();
     await page.getByRole("button", { name: "Пропустить отдых" }).click();
-    expect(await page.evaluate(async () => (await caches.keys()).filter((key) => key.startsWith("ritm-public-")))).toEqual(["ritm-public-v12"]);
+    expect(await page.evaluate(async () => (await caches.keys()).filter((key) => key.startsWith("ritm-public-")))).toEqual(["ritm-public-v13"]);
     await context.setOffline(false);
   });
 });
@@ -1285,5 +1285,44 @@ test.describe("offline polish v1.11.3", () => {
       });
       expect(fit, `кнопка «${fit.text}»`).toEqual({ lines: 1, overflow: false, text: fit.text });
     }
+  });
+});
+
+test.describe("offline exercise page v1.11.4", () => {
+  test("first offline visit of an exercise after an online reload: «НЕТ СЕТИ» or the exercise itself, never «Упражнение не найдено», 5 runs", async ({ page, context }, info) => {
+    test.skip(info.project.name !== "chromium", "офлайн сервис-воркера — один движок");
+    test.setTimeout(240_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seed(page, { demoNames: true, history: true });
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+    await expect.poll(() => page.evaluate(async () => Boolean(await caches.match("/offline")))).toBe(true);
+    const outcomes: string[] = [];
+    for (let run = 1; run <= 5; run += 1) {
+      await page.goto("/exercises");
+      await page.reload();
+      await expect(page.locator("a[href^='/exercises/']").first()).toBeVisible();
+      // «Не найдено» ловим даже на мгновение.
+      await page.evaluate(() => { (window as unknown as { qaNotFound: boolean }).qaNotFound = false; new MutationObserver(() => { if (document.body.innerText.includes("Упражнение не найдено")) (window as unknown as { qaNotFound: boolean }).qaNotFound = true; }).observe(document.body, { childList: true, subtree: true, characterData: true }); });
+      await context.setOffline(true);
+      try {
+        const links = page.locator("a[href^='/exercises/']");
+        await links.nth((run - 1) % await links.count()).click();
+        await expect(page.locator(".offlinePage").or(page.locator(".exerciseHeader, .exercisePage h1, main h1")).first()).toBeVisible({ timeout: 10_000 });
+        await page.waitForTimeout(1500);
+        const notFound = await page.getByText("Упражнение не найдено").count() > 0 || await page.evaluate(() => Boolean((window as unknown as { qaNotFound?: boolean }).qaNotFound)).catch(() => false);
+        const shown = notFound ? "не найдено" : await page.locator(".offlinePage").count() ? "НЕТ СЕТИ" : "экран упражнения";
+        outcomes.push(shown);
+        if (run === 1) await page.screenshot({ path: `${SHOTS}/offline-exercise-first-visit.png` });
+      } finally {
+        await context.setOffline(false);
+      }
+      // Экран «Нет сети» сам перезагрузится, когда вернётся сеть: ждём, чтобы не оборвать следующий переход.
+      await expect(page.locator(".offlinePage")).toHaveCount(0, { timeout: 10_000 });
+      await page.waitForLoadState("load");
+    }
+    console.log(`[exercise offline] ${outcomes.join(", ")}`);
+    expect(outcomes.filter((outcome) => outcome === "не найдено"), "ни разу «Упражнение не найдено»").toEqual([]);
   });
 });

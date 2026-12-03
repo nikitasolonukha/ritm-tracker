@@ -23,14 +23,18 @@ async function signIn(context: BrowserContext, expiresIn = 3600) {
 async function mockServer(context: BrowserContext, options = { latency: 120, commandLatency: 1500 }) {
   // Аккаунт уже с данными на сервере: программа и отметка онбординга.
   const putsDone: number[] = [];
-  const server = { options, putsDone, payload: { ...createInitialState(), onboardedAt: new Date().toISOString() } as unknown, version: 1, lastPutAt: 0 };
+  const server = { options, putsDone, puts: [] as number[], gets: 0, payload: { ...createInitialState(), onboardedAt: new Date().toISOString() } as unknown, version: 1, lastPutAt: 0 };
   await context.route(/\/api\//, async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     await new Promise((resolve) => setTimeout(resolve, options.latency));
     if (url.pathname === "/api/sync") {
+      if (request.method() === "GET") server.gets += 1;
       if (request.method() === "GET") return route.fulfill({ json: { payload: server.payload, version: server.version, legacyImportAllowed: false } });
-      server.payload = request.postDataJSON().payload;
+      const body = request.postDataJSON();
+      server.puts.push(body.expectedRevision);
+      if (body.expectedRevision !== server.version) return route.fulfill({ status: 409, json: { error: "revision_conflict", revision: server.version, remote: server.payload } });
+      server.payload = body.payload;
       server.version += 1;
       await route.fulfill({ json: { revision: server.version } });
       server.lastPutAt = Date.now();
@@ -200,4 +204,75 @@ for (const width of [360, 390]) test(`«отправляем на сервер»
   // Медленные команды таймера статус не возвращают.
   await page.waitForTimeout(1800);
   await expect(status).toHaveCount(0);
+});
+
+test("a quick save never overwrites a newer version saved on another device: the server answers 409 and the full check takes over", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(context);
+  const server = await mockServer(context);
+  await openAccount(page);
+  await page.goto("/today");
+  await page.getByRole("button", { name: /Начать тренировку/ }).click();
+  const anyway = page.getByRole("button", { name: "Всё равно начать" });
+  if (await anyway.isVisible({ timeout: 1500 }).catch(() => false)) await anyway.click();
+  await expect(page.locator(".workoutProgress")).toBeVisible({ timeout: 15_000 });
+  const skip = page.getByRole("button", { name: "Пропустить отсчёт" });
+  if (await skip.isVisible({ timeout: 1500 }).catch(() => false)) await skip.click();
+  await expect(page.locator(".wkHint[role='status']", { hasText: "отправляем" })).toHaveCount(0, { timeout: 15_000 });
+  await page.waitForTimeout(1500);
+  // Другое устройство сохранило свою версию: на сервере новая привычка.
+  const payload = server.payload as { habits: Array<Record<string, unknown>> };
+  server.payload = { ...payload, habits: [...payload.habits, { id: "other-device-habit", type: "habit", title: "С другого устройства", schedule: "", createdAt: "2026-12-01" }] };
+  server.version += 1;
+  const versionOnServer = server.version;
+  const inputs = page.locator(".repsControl input");
+  for (let index = 0; index < await inputs.count(); index += 1) await inputs.nth(index).fill("8");
+  await page.getByRole("button", { name: /^Записать/ }).click();
+  // Быстрое сохранение получило 409, полная сверка увидела обе правки — выбор за человеком, как и раньше.
+  await expect(page.getByText(/Данные изменены на другом устройстве|На двух устройствах есть изменения/).first()).toBeVisible({ timeout: 15_000 });
+  expect(server.version, "версия другого устройства не перезаписана").toBe(versionOnServer);
+  expect((server.payload as { habits: Array<{ id: string }> }).habits.some((habit) => habit.id === "other-device-habit")).toBe(true);
+});
+
+test("«Нет связи…» and «Повторить синхронизацию» at 360: the text is not squeezed against the button", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 360, height: 640 });
+  await signIn(context);
+  await mockServer(context);
+  await openAccount(page);
+  await context.setOffline(true);
+  try {
+    for (const route of ["/exercises/zzz", "/today"]) {
+      await page.goto(route);
+      await page.waitForTimeout(800);
+      // Изменение без сети: появляется строка «Нет связи…» с кнопкой.
+      if (route === "/today") { await page.locator(".bottomNav a[href='/settings']").click(); await page.getByRole("button", { name: "Добавить привычку" }).click(); }
+      else await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+      const line = page.locator(".outboxStatus", { hasText: "Нет связи" });
+      if (!(await line.isVisible().catch(() => false))) continue;
+      const geometry = await line.evaluate((node) => {
+        const button = node.querySelector(".textButton")!.getBoundingClientRect();
+        const range = document.createRange(); range.selectNodeContents(node.firstChild!);
+        const text = Array.from(range.getClientRects()).filter((rect) => rect.width > 2);
+        const sameLine = text.filter((rect) => rect.bottom > button.top + 4 && rect.top < button.bottom - 4);
+        const gap = sameLine.length ? button.left - Math.max(...sameLine.map((rect) => rect.right)) : Infinity;
+        return { gap: Math.round(gap), overlap: text.some((rect) => rect.right > button.left + 1 && rect.bottom > button.top + 1 && rect.top < button.bottom - 1), inside: button.right <= innerWidth };
+      });
+      expect(geometry.overlap, `${route}: текст не налезает на кнопку`).toBe(false);
+      expect(geometry.gap, `${route}: зазор до кнопки`).toBeGreaterThanOrEqual(12);
+      expect(geometry.inside).toBe(true);
+      await line.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${SHOTS}/360/6-offline-status${route.replace(/\//g, "-")}.png` });
+    }
+    // Тот же экран на широком окне — для сравнения.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/exercises/zzz");
+    await page.waitForTimeout(800);
+    await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+    await expect(page.locator(".offlinePage")).toBeVisible();
+    await page.screenshot({ path: `${SHOTS}/1280/6-offline-status-exercises-zzz.png` });
+  } finally {
+    await context.setOffline(false);
+  }
 });

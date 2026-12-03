@@ -8,6 +8,7 @@ import { LineChart } from "@/components/charts";
 import { ExerciseHero } from "@/components/exercise-photo";
 import { ExerciseDemo } from "@/components/mascot";
 import { useTrackerState } from "@/components/tracker-state";
+import { OfflineScreen } from "@/components/offline-screen";
 import { exerciseDemo } from "@/lib/brand-assets";
 import { machinePhoto } from "@/lib/machines";
 import { XRay } from "@/components/xray";
@@ -32,6 +33,8 @@ export default function ExercisePage() {
   const records = getExerciseRecords(sessions);
   const series = getExerciseSeries(sessions);
   const back = <Link className="backLink" href="/exercises"><ArrowLeft size={18} />Упражнения</Link>;
+  // Без сети экран мог открыться не своими данными (первый переход после перезагрузки) — честно говорим «Нет сети».
+  if (!entry && typeof navigator !== "undefined" && !navigator.onLine) return <OfflineScreen />;
   if (!entry) return <main className="shell appPage">{back}<EmptyState title="Упражнение не найдено">Оно могло быть переименовано или удалено из программ.</EmptyState><AppNav active="progress" /></main>;
   const kg = (value: number) => value.toLocaleString("ru-RU", { maximumFractionDigits: 1 });
   const onlyThis = historyWorkouts(sessionState).map((workout) => ({ ...workout, exercises: workout.exercises.filter((item) => exerciseKey(item.name) === key) }));

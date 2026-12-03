@@ -249,6 +249,9 @@ button.dayCapsule { display: grid; width: 100%; min-width: 0; min-height: 64px; 
 .syncConflict div { display: flex; flex-wrap: wrap; gap: 8px; }
 .outboxStatus { margin: 16px 0 0; color: var(--muted); font-size: 14px; }
 .outboxStatus .textButton { min-height: 48px; margin-left: 8px; }
+/* Текст и кнопка: если кнопка не помещается рядом, она уходит на свою строку, а не прижимается к тексту. */
+.outboxStatus:has(.textButton) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.outboxStatus:has(.textButton) .textButton { margin-left: 0; }
 
 /* Общие элементы интерфейса */
 .headerAction { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface-2); color: var(--text); font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap; }

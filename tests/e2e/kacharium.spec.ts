@@ -1144,3 +1144,146 @@ test.describe("cosmetics after QA v1.11", () => {
     }
   });
 });
+
+test.describe("offline polish v1.11.3", () => {
+  for (const vp of [{ name: "360", width: 360, height: 640 }, { name: "1280", width: 1280, height: 800 }]) {
+    test(`«НЕТ СЕТИ» returns to the route by itself 5 times in a row, with and without the online event, at ${vp.name}px`, async ({ page, context }, info) => {
+      test.skip(info.project.name !== "chromium", "офлайн сервис-воркера — один движок");
+      test.setTimeout(240_000);
+      // Пропущенное событие online: вкладка была в фоне или телефон «заморозил» страницу, пока возвращалась сеть.
+      await page.addInitScript(() => { window.addEventListener("online", (event) => { if (sessionStorage.getItem("qa-drop-online")) event.stopImmediatePropagation(); }, true); });
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await seed(page, {});
+      await page.evaluate(() => navigator.serviceWorker.ready);
+      await page.reload();
+      await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+      await expect.poll(() => page.evaluate(async () => Boolean(await caches.match("/offline")))).toBe(true);
+      const results: Record<string, boolean[]> = { "с событием online": [], "событие пропущено": [] };
+      for (const [label, drop] of [["с событием online", false], ["событие пропущено", true]] as const) {
+        for (let run = 1; run <= 5; run += 1) {
+          await context.setOffline(true);
+          await page.goto(`/journal/workouts/not-cached-${drop ? "missed" : "event"}-${run}`);
+          await expect(page.locator(".offlinePage")).toBeVisible();
+          await page.evaluate((dropOnline) => { if (dropOnline) sessionStorage.setItem("qa-drop-online", "1"); else sessionStorage.removeItem("qa-drop-online"); (window as unknown as { qaMark: number }).qaMark = 1; }, drop);
+          await context.setOffline(false);
+          const returned = await expect.poll(() => page.evaluate(() => !(window as unknown as { qaMark?: number }).qaMark && !document.querySelector(".offlinePage")).catch(() => false), { timeout: 10_000 }).toBe(true).then(() => true, () => false);
+          results[label].push(returned && /not-cached-/.test(page.url()));
+        }
+      }
+      await page.evaluate(() => sessionStorage.removeItem("qa-drop-online"));
+      const summary = Object.entries(results).map(([label, runs]) => `${label}: ${runs.filter(Boolean).length}/5`).join(", ");
+      console.log(`[autoreload ${vp.name}] ${summary}`);
+      expect(summary).toBe("с событием online: 5/5, событие пропущено: 5/5");
+    });
+  }
+
+  test("without network /pro opens from the cache, other unvisited routes show the styled «НЕТ СЕТИ», never the 404 page", async ({ page, context }, info) => {
+    test.skip(info.project.name !== "chromium", "офлайн сервис-воркера — один движок");
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 360, height: 640 });
+    await seed(page, {});
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+    await expect.poll(() => page.evaluate(async () => Boolean(await (await caches.open("ritm-account-v4-demo")).match(new URL("/pro", location.origin).href))), { timeout: 30_000 }).toBe(true);
+    await context.setOffline(true);
+    try {
+      await page.goto("/pro");
+      await expect(page.locator(".proPage .paywall")).toBeVisible();
+      await expect(page.locator(".bottomNav")).toBeVisible();
+      for (const route of ["/journal/import", "/exercises/zzz", "/workouts/templates/zzz", "/join/KACH01", "/legal/offer", "/onboarding", "/no-such-page"]) {
+        await page.goto(route);
+        await expect(page.locator(".offlinePage"), route).toBeVisible();
+        await expect(page.getByText("Такой страницы нет")).toHaveCount(0);
+      }
+      // Переход ссылкой внутри приложения (next/link) на /pro.
+      await page.goto("/today");
+      await page.locator(".bottomNav a[href='/settings']").click();
+      await expect(page).toHaveURL(/\/settings$/);
+      await page.locator("a.settingsProLink").click();
+      await expect(page).toHaveURL(/\/pro$/);
+      await expect(page.locator(".proPage .paywall")).toBeVisible();
+      await expect(page.getByText("Такой страницы нет")).toHaveCount(0);
+    } finally {
+      await context.setOffline(false);
+    }
+  });
+
+  test("demo pictures of every exercise are cached for offline, and a picture that fails to load turns into the figure, not a broken icon", async ({ page }, info) => {
+    test.skip(info.project.name !== "chromium", "кеш сервис-воркера — один движок");
+    await seed(page, {});
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    const demos = ["squat", "pushup", "plank", "crunch", "bicycle", "lunge", "glute-bridge", "pullup", "bench-press", "bent-row", "overhead-press", "burpee"].map((key) => `/brand/demos/${key}.webp`);
+    await expect.poll(() => page.evaluate(async (paths) => (await Promise.all(paths.map((path) => caches.match(path)))).every(Boolean), demos), { timeout: 30_000 }).toBe(true);
+  });
+
+  test("a demo picture that fails to load is replaced by the figure", async ({ browser }, info) => {
+    test.skip(info.project.name !== "chromium", "один движок");
+    const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    try {
+      await page.route(/\/brand\/demos\/.*\.(webp|webm|mp4)$/, (route) => route.abort("internetdisconnected"));
+      await seed(page, { demoNames: true });
+      await startWorkout(page);
+      await page.waitForTimeout(800);
+      expect(await brokenImages(page), "битых картинок нет").toEqual([]);
+      await page.goto("/exercises");
+      await page.waitForTimeout(800);
+      expect(await brokenImages(page)).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  for (const height of [640, 740, 800]) test(`player at 360x${height}: the exercise name and «Далее» stay above the bottom panel, «Упражнение» is one word`, async ({ page }, info) => {
+    test.skip(info.project.name !== "chromium", "вьюпорт задаётся здесь");
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 360, height });
+    await seed(page, {});
+    await page.evaluate((key) => {
+      const state = JSON.parse(localStorage.getItem(key)!);
+      state.workoutTemplates[0].exercises[0].name = "Жим штанги лёжа на наклонной скамье";
+      state.workoutTemplates[0].exercises[1].name = "Тяга верхнего блока широким хватом";
+      localStorage.setItem(key, JSON.stringify(state));
+    }, STATE_KEY);
+    await page.reload();
+    await startWorkout(page);
+    const skip = page.getByRole("button", { name: "Пропустить отсчёт" });
+    if (await skip.isVisible({ timeout: 1500 }).catch(() => false)) await skip.click();
+    const covered = () => page.evaluate(() => {
+      const blockers = [".wkBottom", ".restDockSlot > .restDock.shown"].map((selector) => document.querySelector(selector)?.getBoundingClientRect()).filter((box): box is DOMRect => Boolean(box && box.height));
+      return [".wkTitle", ".wkPlanLine"].flatMap((selector) => {
+        const node = document.querySelector(selector);
+        if (!node) return [];
+        const box = node.getBoundingClientRect();
+        return blockers.some((blocker) => Math.min(blocker.bottom, box.bottom) - Math.max(blocker.top, box.top) > 0) ? [selector] : [];
+      });
+    });
+    const sets = await page.locator(".wkProgressDots, .setTable tbody tr, .setRow").count();
+    for (let step = 1; step <= 4; step += 1) {
+      await recordSet(page);
+      await page.waitForTimeout(500);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForTimeout(400);
+      if (process.env.QA_TRACE) console.log(`[layout ${height} step${step}]`, await page.evaluate(() => [".wkRingWrap", ".wkTitle", ".wkPlanLine", ".wkBottom", ".workoutProgress"].map((selector) => { const box = document.querySelector(selector)?.getBoundingClientRect(); return box ? `${selector} ${Math.round(box.top)}-${Math.round(box.bottom)}` : `${selector} -`; }).join(" | ")));
+      expect(await covered(), `подход ${step} из 4 (строк ${sets}): название и «Далее» не под нижней панелью`).toEqual([]);
+      const skipRest = page.getByRole("button", { name: "Пропустить отдых" });
+      if (step < 4 && await skipRest.first().isVisible().catch(() => false)) await skipRest.first().click();
+    }
+    await page.screenshot({ path: `${SHOTS}/player-360x${height}-last-set.png` });
+    // После последнего подхода: «Ещё подход» и «Упражнение» — каждая надпись в одну строку.
+    const buttons = page.locator(".wkMore .btn");
+    await expect(buttons).toHaveCount(2);
+    for (let index = 0; index < 2; index += 1) {
+      const fit = await buttons.nth(index).evaluate((node) => {
+        // Строки считаем только по тексту: у иконки своя рамка.
+        const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+        const tops: number[] = [];
+        for (let text = walker.nextNode(); text; text = walker.nextNode()) { const range = document.createRange(); range.selectNodeContents(text); for (const rect of Array.from(range.getClientRects())) if (rect.width > 2) tops.push(rect.top); }
+        const lines = new Set(tops.map((top) => Math.round(top / 6)));
+        return { lines: lines.size, overflow: node.scrollWidth > node.clientWidth + 1, text: node.textContent };
+      });
+      expect(fit, `кнопка «${fit.text}»`).toEqual({ lines: 1, overflow: false, text: fit.text });
+    }
+  });
+});

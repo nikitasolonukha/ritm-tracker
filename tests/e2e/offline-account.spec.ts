@@ -10,7 +10,7 @@ test.skip(process.env.RITM_ACCOUNT_E2E !== "1", "нужна сборка с за
 
 const USER = { id: "11111111-2222-4333-8444-555555555555", email: "offline-qa@ritm.test", aud: "authenticated", role: "authenticated", app_metadata: { provider: "email" }, user_metadata: {}, created_at: "2026-01-01T00:00:00.000Z", is_anonymous: false };
 const SHOTS = "artifacts/ui-review/offline-account";
-const ROUTES = ["/today", "/workouts", "/progress", "/journal", "/calendar", "/exercises", "/settings"];
+const ROUTES = ["/today", "/workouts", "/progress", "/journal", "/calendar", "/exercises", "/settings", "/pro"];
 const STATE_KEY = getStorageKey(USER.id);
 
 /** Сессия Supabase в cookie, как её хранит @supabase/ssr. expiresIn < 0 — токен истёк и без сети не обновится. */
@@ -160,8 +160,8 @@ for (const width of [360, 390]) test(`«отправляем на сервер»
   // Задержка как у живого сервера (~250 мс на запрос), команды таймера — 1,5 с.
   const server = await mockServer(context);
   await openAccount(page);
-  // Дальше — задержка как у живого сервера (~250 мс на запрос), команды таймера по 1,5 с.
-  server.options.latency = 250;
+  // Дальше — задержка как у живого сервера (~350 мс на запрос), команды таймера по 1,5 с.
+  server.options.latency = 350;
   await page.goto("/today");
   await page.getByRole("button", { name: /Начать тренировку/ }).click();
   const anyway = page.getByRole("button", { name: "Всё равно начать" });

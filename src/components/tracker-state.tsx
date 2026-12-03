@@ -239,7 +239,8 @@ function useTrackerStateInternal(demoMode: boolean): TrackerStore {
   function queueSync() {
     if (blocked.current) return;
     clearTimeout(debounce.current);
-    debounce.current = setTimeout(() => { void sync(); }, 250);
+    // Короткая пауза склеивает изменения одного нажатия (подход + таймер); остальные склеит again, пока идёт отправка.
+    debounce.current = setTimeout(() => { void sync(); }, 50);
   }
 
   useEffect(() => {

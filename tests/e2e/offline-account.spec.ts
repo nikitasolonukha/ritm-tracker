@@ -22,7 +22,8 @@ async function signIn(context: BrowserContext, expiresIn = 3600) {
 /** Сервер синхронизации в памяти. Задержки — как у живой сети; команды таймера нарочно медленные. */
 async function mockServer(context: BrowserContext, options = { latency: 120, commandLatency: 1500 }) {
   // Аккаунт уже с данными на сервере: программа и отметка онбординга.
-  const server = { payload: { ...createInitialState(), onboardedAt: new Date().toISOString() } as unknown, version: 1, lastPutAt: 0 };
+  const putsDone: number[] = [];
+  const server = { options, putsDone, payload: { ...createInitialState(), onboardedAt: new Date().toISOString() } as unknown, version: 1, lastPutAt: 0 };
   await context.route(/\/api\//, async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -33,6 +34,7 @@ async function mockServer(context: BrowserContext, options = { latency: 120, com
       server.version += 1;
       await route.fulfill({ json: { revision: server.version } });
       server.lastPutAt = Date.now();
+      putsDone.push(Date.now());
       return;
     }
     if (url.pathname.startsWith("/api/workout/")) { await new Promise((resolve) => setTimeout(resolve, options.commandLatency)); return route.fulfill({ json: { ok: true } }); }
@@ -88,6 +90,8 @@ for (const vp of [{ name: "360", width: 360, height: 640, mobile: true }, { name
       for (const route of ROUTES) { await page.goto(route); await expect(page.locator(".bottomNav")).toBeVisible(); }
       await page.screenshot({ path: `${dir}/1-online-today.png` });
 
+      // Токен доступа живёт час: к моменту, когда пропала сеть, он обычно уже истёк и без сети не обновится.
+      await signIn(context, -60);
       await context.setOffline(true);
       try {
         for (const route of ROUTES) {
@@ -149,21 +153,51 @@ for (const vp of [{ name: "360", width: 360, height: 640, mobile: true }, { name
   });
 }
 
-for (const width of [360, 390]) test(`«отправляем на сервер» hides within 1 s of the server confirming, at ${width}px`, async ({ page, context }) => {
+for (const width of [360, 390]) test(`«отправляем на сервер» hides right after the server confirms, under 1 s from the tap, at ${width}px`, async ({ page, context }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width, height: 800 });
   await signIn(context);
+  // Задержка как у живого сервера (~250 мс на запрос), команды таймера — 1,5 с.
   const server = await mockServer(context);
   await openAccount(page);
-  await startAndRecord(page);
+  // Дальше — задержка как у живого сервера (~250 мс на запрос), команды таймера по 1,5 с.
+  server.options.latency = 250;
+  await page.goto("/today");
+  await page.getByRole("button", { name: /Начать тренировку/ }).click();
+  const anyway = page.getByRole("button", { name: "Всё равно начать" });
+  if (await anyway.isVisible({ timeout: 1500 }).catch(() => false)) await anyway.click();
+  await expect(page.locator(".workoutProgress")).toBeVisible({ timeout: 15_000 });
+  const skip = page.getByRole("button", { name: "Пропустить отсчёт" });
+  if (await skip.isVisible({ timeout: 1500 }).catch(() => false)) await skip.click();
+  // Ждём, пока стихнет синхронизация старта тренировки.
   const status = page.locator(".wkHint[role='status']", { hasText: "отправляем" });
-  await expect.poll(() => server.lastPutAt, { timeout: 10_000 }).toBeGreaterThan(0);
-  const putSeen = server.lastPutAt;
-  await expect(status).toHaveCount(0, { timeout: 10_000 });
-  const hiddenAt = Date.now();
-  // Все подтверждения сервера, пришедшие до исчезновения статуса: считаем от последнего.
-  expect(hiddenAt - Math.max(putSeen, server.lastPutAt), "статус погас после ответа сервера").toBeLessThan(1000);
-  // Медленные команды таймера (1,5 с) статус не держат.
-  await page.waitForTimeout(300);
+  await expect(status).toHaveCount(0, { timeout: 15_000 });
+  await page.waitForTimeout(2500);
+  const inputs = page.locator(".repsControl input");
+  for (let index = 0; index < await inputs.count(); index += 1) await inputs.nth(index).fill("8");
+  // Время появления и исчезновения статуса пишет сама страница.
+  await page.evaluate(() => {
+    const marks = { shown: 0, hidden: 0 };
+    (window as unknown as { sendingMarks: typeof marks }).sendingMarks = marks;
+    new MutationObserver(() => {
+      const visible = Array.from(document.querySelectorAll(".wkHint[role='status']")).some((node) => node.textContent?.includes("отправляем"));
+      if (visible && !marks.shown) marks.shown = Date.now();
+      if (!visible && marks.shown && !marks.hidden) marks.hidden = Date.now();
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+  const putsBefore = server.putsDone.length;
+  const tapped = Date.now();
+  await page.getByRole("button", { name: /^Записать/ }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { sendingMarks: { hidden: number } }).sendingMarks.hidden), { timeout: 10_000 }).toBeGreaterThan(0);
+  const marks = await page.evaluate(() => (window as unknown as { sendingMarks: { shown: number; hidden: number } }).sendingMarks);
+  const confirmed = server.putsDone.slice(putsBefore).filter((at) => at <= marks.hidden + 50);
+  expect(confirmed.length, "статус погас после подтверждения сервера, а не раньше").toBeGreaterThan(0);
+  const afterConfirm = marks.hidden - confirmed[confirmed.length - 1];
+  const fromTap = marks.hidden - tapped;
+  console.log(`[sending ${width}] после ответа сервера ${afterConfirm} мс, от нажатия ${fromTap} мс`);
+  expect(afterConfirm, "гаснет сразу после ответа сервера").toBeLessThan(300);
+  expect(fromTap, "от нажатия до «сохранено на сервере»").toBeLessThan(1000);
+  // Медленные команды таймера статус не возвращают.
+  await page.waitForTimeout(1800);
   await expect(status).toHaveCount(0);
 });

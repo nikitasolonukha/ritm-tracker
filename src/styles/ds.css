@@ -344,6 +344,7 @@
 /* Добавление упражнения и рекорд в ходе тренировки */
 .chipRow { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .wkMore { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
+.wkMore .btn { min-width: 0; padding-inline: var(--s-2); white-space: nowrap; }
 .wkRecord { display: flex; align-items: center; gap: var(--s-2); margin: 0; padding: var(--s-2) var(--s-4); border-radius: var(--r); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); color: var(--accent); font-size: var(--fs-sm); font-weight: 650; animation: wkRecordIn 260ms ease-out; }
 @keyframes wkRecordIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .wkRecord { animation: none; } }
@@ -459,9 +460,18 @@ h1.caption, h2.caption { text-wrap: balance; }
 .ring-work .ringTrack, .ring-rest .ringTrack, .ring-overload .ringTrack { stroke: var(--line-strong); }
 .ring-glow svg { filter: drop-shadow(0 0 12px var(--ring-glow)); }
 .ring-fluid { width: min(72vw, 300px); height: min(72vw, 300px); }
+/* Низкий экран: кольцо уступает место названию упражнения и строке «Далее» над нижней панелью. */
+/* Над кольцом ~185 px, под ним до конца строки «Далее» ~195 px, ниже — нижняя панель плеера (её высоту даёт --wk-bottom). */
+.ring-fluid { --ring-size: min(72vw, 300px, max(110px, calc(100svh - 385px - var(--wk-bottom, 90px)))); width: var(--ring-size); height: var(--ring-size); }
 .ring-fluid svg { width: 100%; height: 100%; }
 .ring-fluid .ringLabel { inset: 14%; align-content: center; gap: var(--s-1); }
-.ring-fluid .ringLabel strong { font-size: clamp(48px, 18vw, var(--fs-hero)); font-weight: 700; letter-spacing: 0; line-height: 1; }
+.ring-fluid .ringLabel strong { font-size: min(clamp(48px, 18vw, var(--fs-hero)), calc(var(--ring-size, 300px) * 0.3)); font-weight: 700; letter-spacing: 0; line-height: 1; }
+/* Маленькое кольцо (низкий экран): только цифры, крупно по размеру кольца; фигура упражнения не налезает на них. */
+.ring-fluid { container-type: size; }
+@container (max-width: 200px) {
+  .ring-fluid .ringLabel > :not(strong):not(small) { display: none; }
+  .ring-fluid .ringLabel strong { font-size: 26cqw; }
+}
 .ring-work .ringValue, .ring-rest .ringValue, .ring-overload .ringValue { transition: stroke-dashoffset 1000ms linear, stroke 200ms; }
 
 /* Секундомер */

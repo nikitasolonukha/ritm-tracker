@@ -397,7 +397,7 @@ export default function ActiveWorkoutPage({ params }: { params: Promise<{ sessio
     <div className="workoutProgress"><Caption size="sm">Упражнение <b>{session.activeExerciseIndex + 1}</b> из {workout.exercises.length}</Caption><span>{exerciseDone ? "Готово" : warmup ? `Разминка ${(exercise.warmups?.findIndex((item) => item.id === warmup.id) ?? 0) + 1} из ${exercise.warmups?.length ?? 1}` : `Подход ${Math.max(1, currentIndex + 1)} из ${groups.length}`}</span></div>
     <section className="wkHero" aria-label="Текущее упражнение">
       {countdown != null ? <Caption size="lg" className="wkReady">Приготовься</Caption> : null}
-      <div className={`wkRingWrap${docked ? " docked" : ""}`} ref={setRingNode}>
+      <div className={`wkRingWrap${docked ? " docked" : ""}`} ref={setRingNode} style={{ "--wk-bottom": `${bottomHeight || 90}px` } as React.CSSProperties}>
         <Ring fluid size={300} stroke={12} glow mode={ringMode} value={restRunning ? restSec : doneCount} max={restRunning ? (sessionState.activeTimer?.durationSec || 1) : Math.max(1, groups.length)} ariaLabel={ringAria} label={ringLabel}>
           {countdown != null ? null : restRunning ? <Figure pose="rest" size={104} /> : <ExerciseDemo name={exercise.name} size={104} priority fallback={<ExercisePhoto name={exercise.name} size={72} />} />}
         </Ring>

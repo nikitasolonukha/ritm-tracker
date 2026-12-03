@@ -26,35 +26,54 @@ function decode(value: string | string[] | undefined) {
 
 /**
  * «Упражнение не найдено» можно сказать только при живом сервере: без сети на устройстве может просто не быть данных.
- * navigator.onLine бывает неточным, поэтому спрашиваем сервер сам и перепроверяем, когда сеть пропадает или возвращается.
+ * navigator.onLine бывает неточным, поэтому спрашиваем сервер сам. Ответ относится к одному адресу и одной проверке:
+ * новая проверка начинается с «проверяю», а не со старого «сервер жив». Перепроверяем, когда сеть пропадает или
+ * возвращается и когда страница снова на экране (в том числе восстановлена кнопкой «Назад» из кеша браузера).
  */
-function useServerReach(enabled: boolean) {
-  const [reach, setReach] = useState<"checking" | "online" | "offline">("checking");
+function useServerReach(enabled: boolean, key: string) {
+  const [reach, setReach] = useState<{ key: string; value: "checking" | "online" | "offline" }>({ key: "", value: "checking" });
   useEffect(() => {
     if (!enabled) return;
     let live = true;
     let attempt = 0;
+    const set = (value: "checking" | "online" | "offline") => setReach({ key, value });
     const check = () => {
       const current = ++attempt;
-      if (!navigator.onLine) { setReach("offline"); return; }
-      setReach("checking");
+      if (!navigator.onLine) { set("offline"); return; }
+      set("checking");
       fetch(window.location.href, { method: "HEAD", cache: "no-store", redirect: "manual" })
-        .then(() => { if (live && current === attempt) setReach(navigator.onLine ? "online" : "offline"); })
-        .catch(() => { if (live && current === attempt) setReach("offline"); });
+        // Сервер ответил по-настоящему (не 5xx) — значит, сеть есть и упражнения действительно нет.
+        .then((response) => { if (live && current === attempt) set(navigator.onLine && response.status < 500 ? "online" : "offline"); })
+        // Ошибка сети — это «нет сети», а не «не найдено».
+        .catch(() => { if (live && current === attempt) set("offline"); });
     };
+    const onVisible = () => { if (document.visibilityState === "visible") check(); };
     check();
     window.addEventListener("offline", check);
     window.addEventListener("online", check);
-    return () => { live = false; window.removeEventListener("offline", check); window.removeEventListener("online", check); };
-  }, [enabled]);
-  return reach;
+    window.addEventListener("pageshow", check);
+    window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      live = false;
+      // Следующая проверка (другой адрес или снова «нет упражнения») начнётся с чистого листа.
+      setReach({ key: "", value: "checking" });
+      window.removeEventListener("offline", check); window.removeEventListener("online", check);
+      window.removeEventListener("pageshow", check); window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [enabled, key]);
+  if (!enabled || reach.key !== key) return "checking";
+  // Сеть пропала, а проверка ещё не успела отработать — «не найдено» не показываем.
+  if (reach.value === "online" && typeof navigator !== "undefined" && !navigator.onLine) return "offline";
+  return reach.value;
 }
 
 export default function ExercisePage() {
   const key = decode(useParams<{ key: string }>().key);
   const { state } = useTrackerState();
   const entry = state ? buildExerciseLibrary(state as SessionTrackerState).find((item) => item.key === key) : undefined;
-  const reach = useServerReach(Boolean(state) && !entry);
+  const reach = useServerReach(Boolean(state) && !entry, key);
   if (!state) return <main className="shell"><p className="muted">Загружаю упражнение…</p></main>;
   const sessionState = state as SessionTrackerState;
   const sessions = getExerciseSessions(sessionState, key);

@@ -58,7 +58,9 @@ async function clearActiveAccount() {
 /** Кладёт в публичный кеш скрипты, стили и шрифты страницы, чтобы она без сети не осталась без оформления и кода. */
 async function cacheAssetsOf(html) {
   const cache = await caches.open(PUBLIC_CACHE);
-  const urls = new Set(html.match(/\/_next\/static\/[A-Za-z0-9_\-./~%]+/g) ?? []);
+  // Только адреса с полным расширением файла: данные страницы в HTML идут кусками, и строка с адресом может оборваться
+  // на границе куска — такие обрывки («/_next/static/css/758a9a4e402a7») давали 404.
+  const urls = new Set(html.match(/\/_next\/static\/[A-Za-z0-9_\-./~%]+?\.(?:js|css|woff2?|ttf|otf|png|jpe?g|webp|avif|svg|ico)(?![A-Za-z0-9_\-.])/g) ?? []);
   const fonts = new Set();
   await Promise.all([...urls].map(async (path) => {
     try {

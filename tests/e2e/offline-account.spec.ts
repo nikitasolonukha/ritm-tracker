@@ -325,3 +325,67 @@ test("a second change during the save (+30 s right after «Записать») d
   expect(marks.hidden, "не ждёт второй отправки").toBeLessThan(secondPut);
   expect(marks.hidden - tapped).toBeLessThan(1000);
 });
+
+// Цикл QA: страница несуществующего упражнения открыта с сетью → сеть выключили → прямой заход на новый несуществующий
+// id → «НЕТ СЕТИ» → сеть вернулась → снова без сети, и так 10 раз. Два способа выключить сеть: как галка Offline в
+// DevTools (только у страницы, сервис-воркер в сети) и как обрыв у всего браузера. «Не найдено» при navigator.onLine=false
+// не должно появиться ни на одном кадре.
+for (const mode of ["devtools", "context"] as const) test(`QA loop signed in, ${mode} offline, 1280, 10 runs`, async ({ page, context }) => {
+  test.setTimeout(400_000);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript(() => {
+    const record = () => {
+      if (navigator.onLine && !sessionStorage.getItem("qa-offline")) return;
+      if (!document.body?.innerText.includes("Упражнение не найдено")) return;
+      const seen = JSON.parse(sessionStorage.getItem("qa-notfound") ?? "[]") as string[];
+      sessionStorage.setItem("qa-notfound", JSON.stringify([...seen, `${location.pathname}@${Math.round(performance.now())}:onLine=${navigator.onLine}`]));
+    };
+    new MutationObserver(record).observe(document, { childList: true, subtree: true, characterData: true });
+    // Хронология: что на экране, onLine, события сети.
+    const log = (what: string) => { const all = JSON.parse(sessionStorage.getItem("qa-log") ?? "[]") as string[]; all.push(`${location.pathname.slice(-12)} ${Math.round(performance.now())} ${what} onLine=${navigator.onLine}`); sessionStorage.setItem("qa-log", JSON.stringify(all.slice(-60))); };
+    let last = "";
+    new MutationObserver(() => { const text = document.body?.innerText ?? ""; const now = text.includes("Упражнение не найдено") ? "не найдено" : text.includes("НЕТ СЕТИ") || document.querySelector(".offlinePage") ? "НЕТ СЕТИ" : text.includes("Загружаю упражнение") ? "загружаю" : "другое"; if (now !== last) { last = now; log(now); } }).observe(document, { childList: true, subtree: true, characterData: true });
+    addEventListener("online", () => log("event online")); addEventListener("offline", () => log("event offline")); addEventListener("pageshow", () => log("pageshow"));
+  });
+  const heads: string[] = [];
+  page.on("requestfailed", (request) => { if (request.method() === "HEAD") heads.push(`${new URL(request.url()).pathname} ${request.failure()?.errorText}`); });
+  // Сервис-воркер при установке не запрашивает обрывки адресов /_next/static (раньше было три 404).
+  const missingAssets: string[] = [];
+  context.on("response", (response) => { if (response.status() === 404 && response.url().includes("/_next/static/")) missingAssets.push(new URL(response.url()).pathname); });
+  await signIn(context);
+  await mockServer(context);
+  await openAccount(page);
+  await page.waitForTimeout(1500);
+  expect(missingAssets, "нет 404 на /_next/static").toEqual([]);
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Network.enable");
+  const setOffline = async (offline: boolean) => {
+    await page.evaluate((value) => { const all = JSON.parse(sessionStorage.getItem("qa-log") ?? "[]") as string[]; all.push(`${location.pathname.slice(-12)} ${Math.round(performance.now())} ТЕСТ сеть ${value ? "выкл" : "вкл"}`); sessionStorage.setItem("qa-log", JSON.stringify(all.slice(-60))); }, offline).catch(() => undefined);
+    if (mode === "devtools") await cdp.send("Network.emulateNetworkConditions", { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    else await context.setOffline(offline);
+    // Метка «сети нет» — только после того, как сеть действительно выключена.
+    if (offline) await page.evaluate(() => sessionStorage.setItem("qa-offline", "1")).catch(() => undefined);
+    if (!offline) await page.evaluate(() => sessionStorage.removeItem("qa-offline")).catch(() => undefined);
+  };
+  const fails: string[] = [];
+  const outcomes: string[] = [];
+  const screen = async () => await page.locator(".offlinePage").count() ? "НЕТ СЕТИ" : await page.getByText("Упражнение не найдено").count() ? "не найдено" : (await page.locator("main").first().innerText().catch(() => "")).slice(0, 30).replace(/\s+/g, " ");
+  await page.goto("/exercises/qa-missing-0");
+  await expect(page.getByText("Упражнение не найдено")).toBeVisible({ timeout: 15_000 });
+  for (let run = 1; run <= 10; run += 1) {
+    await setOffline(true);
+    await page.goto(`/exercises/qa-missing-${run}`).catch(() => undefined);
+    await page.waitForTimeout(150);
+    const first = await screen();
+    await page.waitForTimeout(8000);
+    const notFound = await page.evaluate(() => JSON.parse(sessionStorage.getItem("qa-notfound") ?? "[]") as string[]).catch(() => [] as string[]);
+    const last = await screen();
+    outcomes.push(`${run}:${first}→${last}`);
+    if (notFound.length || last === "не найдено") { fails.push(`${run}:${notFound.join(";")}`); console.log(`[qa log run ${run}]\n` + (await page.evaluate(() => JSON.parse(sessionStorage.getItem("qa-log") ?? "[]") as string[]).catch(() => [] as string[])).slice(-25).join("\n")); }
+    await page.evaluate(() => sessionStorage.removeItem("qa-notfound")).catch(() => undefined);
+    await setOffline(false);
+    await expect(page.getByText("Упражнение не найдено")).toBeVisible({ timeout: 15_000 });
+  }
+  console.log(`[qa ${mode} 1280] ${outcomes.join(", ")}; сбои: ${fails.length ? fails.join(" | ") : "нет"}; HEAD упали: ${heads.length}`);
+  expect(fails).toEqual([]);
+});

@@ -1350,7 +1350,8 @@ test.describe("offline exercise race v1.11.5", () => {
     await expect.poll(() => page.evaluate(async () => Boolean(await caches.match("/offline")))).toBe(true);
     await page.goto("/exercises");
     const keys = await page.locator("a[href^='/exercises/']").evaluateAll((links) => links.map((link) => link.getAttribute("href")!));
-    const goOffline = async () => { await page.evaluate(() => sessionStorage.setItem("qa-offline", "1")).catch(() => undefined); await context.setOffline(true); };
+    // Метка «сети нет» — только после того, как сеть действительно выключена.
+    const goOffline = async () => { await context.setOffline(true); await page.evaluate(() => sessionStorage.setItem("qa-offline", "1")).catch(() => undefined); };
     const goOnline = async () => { await context.setOffline(false); await page.evaluate(() => sessionStorage.removeItem("qa-offline")).catch(() => undefined); };
     const outcomes: string[] = [];
     const settle = async () => {

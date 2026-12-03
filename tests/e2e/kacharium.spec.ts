@@ -1328,7 +1328,7 @@ test.describe("offline exercise page v1.11.4", () => {
 });
 
 test.describe("offline exercise race v1.11.5", () => {
-  test("1280: offline /exercises/<id> not on the device never shows «Упражнение не найдено», 10 runs incl. right after the auto-reload", async ({ page, context }, info) => {
+  test("1280: offline /exercises/<id> not on the device never shows «Упражнение не найдено», 15 runs incl. right after the auto-reload", async ({ page, context }, info) => {
     test.skip(info.project.name !== "chromium", "офлайн сервис-воркера — один движок");
     test.setTimeout(300_000);
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -1355,17 +1355,44 @@ test.describe("offline exercise race v1.11.5", () => {
     const outcomes: string[] = [];
     const settle = async () => {
       await expect(page.locator(".offlinePage").or(page.locator("main h1")).or(page.getByText("Упражнение не найдено")).first()).toBeVisible({ timeout: 10_000 });
-      await page.waitForTimeout(1200);
+      await page.waitForTimeout(2500);
       const notFound = await page.evaluate(() => JSON.parse(sessionStorage.getItem("qa-notfound") ?? "[]").includes(location.pathname) || document.body.innerText.includes("Упражнение не найдено"));
       return notFound ? "не найдено" : await page.locator(".offlinePage").count() ? "НЕТ СЕТИ" : "экран упражнения";
     };
-    for (let run = 1; run <= 10; run += 1) {
+    for (let run = 1; run <= 15; run += 1) {
       const afterReload = run <= 5;
-      const lie = run % 2 === 0;
+      // 11–12: переход внутри приложения с открытой с сетью страницы упражнения на другую (компонент страницы тот же);
+      // 13–15: сеть пропала молча (событий offline нет, onLine врёт), проверка HEAD висит 1,5 с и падает.
+      const extra = run > 10 ? (run <= 12 ? "client" : "slow-head") : "";
+      const lie = run % 2 === 0 || extra === "slow-head";
       await page.evaluate((value) => { if (value) sessionStorage.setItem("qa-lie", "1"); else sessionStorage.removeItem("qa-lie"); }, lie);
       await page.reload();
       try {
-        if (afterReload) {
+        if (extra === "client") {
+          await page.goto(`/exercises/client-missing-${run}`);
+          await expect(page.getByText("Упражнение не найдено")).toBeVisible({ timeout: 10_000 });
+          const next = `/exercises/client-other-${run}`;
+          // Адрес заранее загружен роутером (как при наведении на ссылку), дальше сеть пропадает.
+          await page.evaluate((url) => (window as unknown as { next: { router: { prefetch: (href: string, options?: unknown) => void } } }).next.router.prefetch(url, { kind: "full" }), next);
+          await page.waitForTimeout(1500);
+          await goOffline();
+          await page.evaluate((url) => { sessionStorage.removeItem("qa-notfound"); (window as unknown as { next: { router: { push: (href: string) => void } } }).next.router.push(url); }, next);
+          await page.waitForURL(`**${next}`, { timeout: 10_000 }).catch(() => undefined);
+        } else if (extra === "slow-head") {
+          await page.goto(`/exercises/slow-missing-${run}`);
+          await expect(page.getByText("Упражнение не найдено")).toBeVisible({ timeout: 10_000 });
+          // HEAD к странице висит 1,5 с и падает как без сети; navigator.onLine врёт, событий offline нет.
+          await page.route("**/exercises/slow-missing-*", async (route) => {
+            if (route.request().method() !== "HEAD") return route.fallback();
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            await route.abort("internetdisconnected");
+          });
+          // Событие offline не доходит до страницы — сеть пропала «тихо».
+          await page.evaluate(() => window.addEventListener("offline", (event) => event.stopImmediatePropagation(), { capture: true }));
+          await goOffline();
+          // Страница снова на экране — перепроверка.
+          await page.evaluate(() => { sessionStorage.removeItem("qa-notfound"); window.dispatchEvent(new Event("focus")); });
+        } else if (afterReload) {
           // Без сети по несуществующему id — «НЕТ СЕТИ»; сеть вернулась — заглушка сама перезагрузила адрес.
           await goOffline();
           await page.goto(`/exercises/missing-${run}`).catch(() => undefined);
@@ -1386,8 +1413,9 @@ test.describe("offline exercise race v1.11.5", () => {
           if (run % 2) await page.goto(`/exercises/zz-${run}`).catch(() => undefined);
           else await page.locator(`a[href='${keys[run % keys.length]}']`).first().click();
         }
-        outcomes.push(`${run}${lie ? "(onLine врёт)" : ""}:${await settle()}`);
+        outcomes.push(`${run}${extra === "client" ? "(переход в приложении)" : extra === "slow-head" ? "(HEAD висит и падает)" : lie ? "(onLine врёт)" : ""}:${await settle()}`);
       } finally {
+        await page.unrouteAll({ behavior: "ignoreErrors" });
         await goOnline();
       }
       await expect(page.locator(".offlinePage")).toHaveCount(0, { timeout: 10_000 });

@@ -23,9 +23,10 @@ export function OfflineScreen() {
       if (stopped || checking || document.visibilityState === "hidden" || !navigator.onLine) return;
       checking = true;
       try {
-        // Сервер ответил хоть чем-то — сеть есть, маршрут откроется.
-        await fetch(window.location.href, { method: "HEAD", cache: "no-store", redirect: "manual" });
-        if (!stopped) { stopped = true; window.location.reload(); }
+        // Спрашиваем тот же адрес, что и синхронизация: под галкой Offline в DevTools HEAD страницы бывает проходит,
+        // а /api/sync нет — тогда перезагрузка снова упиралась бы в «нет сети». Сервер ответил хоть чем-то — сеть есть.
+        await fetch("/api/sync?probe=1", { cache: "no-store", redirect: "manual" });
+        if (!stopped && navigator.onLine) { stopped = true; window.location.reload(); }
       } catch { /* сети ещё нет — попробуем снова */ } finally { checking = false; }
     };
     const onVisible = () => { if (document.visibilityState === "visible") void tryReturn(); };

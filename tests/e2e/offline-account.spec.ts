@@ -389,3 +389,68 @@ for (const mode of ["devtools", "context"] as const) test(`QA loop signed in, ${
   console.log(`[qa ${mode} 1280] ${outcomes.join(", ")}; сбои: ${fails.length ? fails.join(" | ") : "нет"}; HEAD упали: ${heads.length}`);
   expect(fails).toEqual([]);
 });
+
+// v1.11.8. У QA под галкой Offline сразу после автоперезагрузки сеть «наполовину»: HEAD страницы проходит, а /api/sync
+// падает (ERR_INTERNET_DISCONNECTED), navigator.onLine может быть true. Воспроизводим именно это: /api/* обрывается,
+// всё остальное ходит. «Не найдено» нельзя показывать, пока сервер не отдал данные аккаунта на этой странице.
+// Нечётные круги: прямой заход уже в «полусети» (у QA на 360 «Загружаю…» → «не найдено»). Чётные: заход без сети
+// («НЕТ СЕТИ» из сервис-воркера), потом «полусеть» (у QA на 1280 «НЕТ СЕТИ» → перезагрузка → «не найдено»).
+for (const vp of [{ width: 1280, height: 800, runs: 15 }, { width: 360, height: 640, runs: 6 }]) test(`half network after autoreload: HEAD passes, /api/sync fails — never «не найдено», ${vp.width}, ${vp.runs} runs`, async ({ page, context }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: vp.width, height: vp.height });
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      if (!sessionStorage.getItem("qa-half") || !document.body?.innerText.includes("Упражнение не найдено")) return;
+      const seen = JSON.parse(sessionStorage.getItem("qa-notfound") ?? "[]") as string[];
+      sessionStorage.setItem("qa-notfound", JSON.stringify([...seen, `${location.pathname}@${Math.round(performance.now())}:onLine=${navigator.onLine}`]));
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+  await signIn(context);
+  await mockServer(context);
+  let half = false;
+  // Маршрут, добавленный позже, проверяется первым: в «полусети» /api/* обрывается, иначе отвечает заглушка сервера.
+  await context.route(/\/api\//, (route) => half ? route.abort("internetdisconnected") : route.fallback());
+  await openAccount(page);
+  let reloads = 0;
+  page.on("framenavigated", (frame) => { if (frame === page.mainFrame() && half) reloads += 1; });
+  const setHalf = async (value: boolean) => {
+    if (!value) await page.evaluate(() => sessionStorage.removeItem("qa-half")).catch(() => undefined);
+    half = value;
+    if (value) await page.evaluate(() => sessionStorage.setItem("qa-half", "1")).catch(() => undefined);
+  };
+  const screen = async () => await page.locator(".offlinePage").count() ? "НЕТ СЕТИ" : await page.getByText("Упражнение не найдено").count() ? "не найдено" : (await page.locator("main").first().innerText().catch(() => "")).slice(0, 24).replace(/\s+/g, " ");
+  const fails: string[] = [];
+  const outcomes: string[] = [];
+  await page.goto("/exercises/half-missing-0");
+  await expect(page.getByText("Упражнение не найдено")).toBeVisible({ timeout: 15_000 });
+  for (let run = 1; run <= vp.runs; run += 1) {
+    reloads = 0;
+    if (run % 2) {
+      // Метка в sessionStorage — уже на новой странице: старая честно показывает «не найдено» при живой сети.
+      half = true;
+      await page.goto(`/exercises/half-missing-${run}`).catch(() => undefined);
+      reloads = 0;
+      await page.evaluate(() => sessionStorage.setItem("qa-half", "1")).catch(() => undefined);
+    } else {
+      await context.setOffline(true);
+      await page.goto(`/exercises/half-missing-${run}`).catch(() => undefined);
+      await expect(page.locator(".offlinePage")).toBeVisible({ timeout: 5_000 });
+      await setHalf(true);
+      await context.setOffline(false);
+    }
+    await page.waitForTimeout(200);
+    const first = await screen();
+    await page.waitForTimeout(8500);
+    const notFound = await page.evaluate(() => JSON.parse(sessionStorage.getItem("qa-notfound") ?? "[]") as string[]).catch(() => [] as string[]);
+    const last = await screen();
+    outcomes.push(`${run}:${first}→${last}${reloads ? ` (перезагрузок ${reloads})` : ""}`);
+    if (notFound.length || last !== "НЕТ СЕТИ" || reloads > 0) fails.push(`${run}:${last};${notFound.join(";")};перезагрузок ${reloads}`);
+    await page.evaluate(() => sessionStorage.removeItem("qa-notfound")).catch(() => undefined);
+    // Сеть вернулась целиком — экран сам уходит на честное «не найдено».
+    await setHalf(false);
+    await expect(page.getByText("Упражнение не найдено")).toBeVisible({ timeout: 15_000 });
+  }
+  if (vp.width === 360) await page.screenshot({ path: `${SHOTS}/half-network-online-360.png` });
+  console.log(`[half network ${vp.width}] ${outcomes.join(", ")}; сбои: ${fails.length ? fails.join(" | ") : "нет"}`);
+  expect(fails).toEqual([]);
+});

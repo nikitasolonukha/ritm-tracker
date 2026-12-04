@@ -77,9 +77,14 @@ function useServerReach(enabled: boolean, key: string) {
 
 export default function ExercisePage() {
   const key = decode(useParams<{ key: string }>().key);
-  const { state } = useTrackerState();
+  const { state, syncStatus } = useTrackerState();
   const entry = state ? buildExerciseLibrary(state as SessionTrackerState).find((item) => item.key === key) : undefined;
-  const reach = useServerReach(Boolean(state) && !entry, key);
+  const server = useServerReach(Boolean(state) && !entry, key);
+  // Ответ на HEAD ещё не значит, что сервер отдал данные: под галкой Offline в DevTools HEAD страницы бывает проходит,
+  // а /api/sync падает. «Не найдено» — только когда и проверка прошла, и сверка аккаунта с сервером на этой странице
+  // удалась; сверка не удалась — «нет сети», ещё идёт — «загружаю».
+  const reach = server === "offline" || syncStatus === "offline" ? "offline"
+    : server === "checking" || syncStatus === "loading" || syncStatus === "syncing" || syncStatus === "dirty" ? "checking" : server;
   if (!state) return <main className="shell"><p className="muted">Загружаю упражнение…</p></main>;
   const sessionState = state as SessionTrackerState;
   const sessions = getExerciseSessions(sessionState, key);

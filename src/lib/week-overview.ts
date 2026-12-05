@@ -10,6 +10,7 @@ const mondayOf = (date: string) => addDays(date, -((new Date(`${date}T12:00:00Z`
 
 export type WeekOverview = {
   startDate: string;
+  /** Дни недели с записанной тренировкой (не больше 7). */
   workouts: number;
   /** Цель по тренировкам в неделю из привычки «Тренировка» (по умолчанию 3). */
   goal: number;
@@ -46,7 +47,8 @@ export function weekOverview(state: SessionTrackerState, today: string): WeekOve
   const marks = daysPlanned > 0 && state.completions.some((c) => c.localDate >= startDate && c.localDate <= today && c.outcome !== "skipped" && state.habits.some((habit) => habit.id === c.habitId && habitsForDate([habit], c.localDate).length > 0));
   return {
     startDate,
-    workouts: workouts.length,
+    // Дни с тренировкой, а не записи: импорт и повторные сессии дают несколько записей на день, а цель — дни в неделю.
+    workouts: new Set(workouts.map((workout) => workout.date)).size,
     goal,
     volumeKg: Math.round(volumeKg),
     daysClosed,

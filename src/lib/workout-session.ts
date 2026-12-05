@@ -153,3 +153,22 @@ export function suggestNextTemplate(state: SessionTrackerState) {
   }
   return best ? { template: best.template, lastDate: best.last } : undefined;
 }
+
+/** После скольких часов незаконченная тренировка считается забытой. */
+export const STALE_SESSION_HOURS = 12;
+
+/** Активная тренировка, начатая больше `hours` часов назад: её стоит мягко предложить завершить. */
+export function staleActiveSession(state: SessionTrackerState, now = new Date(), hours = STALE_SESSION_HOURS): WorkoutSession | undefined {
+  const session = state.workoutSessions?.find((item) => item.status === "active");
+  if (!session) return undefined;
+  const started = Date.parse(session.startedAt);
+  return Number.isFinite(started) && now.getTime() - started > hours * 3_600_000 ? session : undefined;
+}
+
+/** Закрыть забытую тренировку: с записанными подходами — завершить (частично), без них — отменить. */
+export function closeStaleSession(state: SessionTrackerState, sessionId: string, now = new Date()): SessionTrackerState {
+  const session = state.workoutSessions?.find((item) => item.id === sessionId);
+  const workout = session && state.workouts.find((item) => item.id === session.workoutId);
+  const recorded = Boolean(workout?.exercises.some((exercise) => exercise.sets.some((set) => set.completed)));
+  return recorded ? finishWorkoutSession(state, sessionId, now) : cancelWorkoutSession(state, sessionId, now);
+}

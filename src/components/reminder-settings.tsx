@@ -26,7 +26,8 @@ export function ReminderSettings() {
   const habits = state.habits.filter((habit) => !habit.archived && habit.type !== "workout");
   const edit = (id: string, patch: Partial<Habit>) => update((previous) => ({ ...previous, habits: previous.habits.map((habit) => habit.id === id ? { ...habit, ...patch } : habit) }));
   const waiting = habits.filter((habit) => reminderStatus(habit) === "needs-time").length;
-  const ready = habits.filter((habit) => reminderStatus(habit) === "ready").length;
+  // Недельная сводка — тоже напоминание: включена, пока не выключена явно.
+  const ready = habits.filter((habit) => reminderStatus(habit) === "ready").length + (state.weeklyDigest !== false ? 1 : 0);
   return <section className="settingsSection reminderSettings" aria-labelledby="reminders-heading">
     <header className="sectionHeading"><h2 id="reminders-heading">Напоминания</h2><span className="muted">{ready} включено</span></header>
     <p className="muted">Сообщение приходит в Telegram. Либо в заданное время по Москве, либо после того, как вы отметили другое действие, например завтрак. Выполненное действие напоминание отменяет. В сообщении будет название привычки, поэтому называйте её действием: «Выпить аргинин».</p>

@@ -1429,3 +1429,40 @@ test.describe("offline exercise race v1.11.5", () => {
     expect(outcomes.filter((outcome) => outcome.endsWith("не найдено")), "ни разу «Упражнение не найдено» без сети").toEqual([]);
   });
 });
+
+test.describe("QA fixes v1.13.0", () => {
+  test("a workout left open for more than 12 hours is offered to close from Today", async ({ page }) => {
+    await seed(page, {});
+    await startWorkout(page);
+    await recordSet(page);
+    // Сдвигаем начало тренировки на 42 часа назад, как в находке QA.
+    await page.evaluate((key) => {
+      const state = JSON.parse(localStorage.getItem(key)!);
+      state.workoutSessions = state.workoutSessions.map((session: { status: string; startedAt: string }) => session.status === "active" ? { ...session, startedAt: new Date(Date.now() - 42 * 3_600_000).toISOString() } : session);
+      localStorage.setItem(key, JSON.stringify(state));
+    }, STATE_KEY);
+    await page.goto("/today");
+    await page.reload();
+    const hero = page.locator(".heroCard");
+    await expect(hero.getByText("Тренировка не завершена")).toBeVisible();
+    await expect(hero.getByRole("link", { name: "Продолжить" })).toBeVisible();
+    await hero.getByRole("button", { name: "Завершить тренировку" }).click();
+    await expect(hero.getByText("Тренировка не завершена")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Начать тренировку/ })).toBeVisible();
+    const sessions = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).workoutSessions.map((session: { status: string }) => session.status), STATE_KEY);
+    expect(sessions).toEqual(["partial"]);
+  });
+
+  test("the reminders counter includes the weekly digest", async ({ page }) => {
+    await page.goto("/settings");
+    await page.getByRole("tab", { name: "Telegram", exact: true }).click();
+    const heading = page.locator("#reminders-heading").locator("xpath=..");
+    const digest = page.getByRole("checkbox", { name: "Недельная сводка в Telegram" });
+    await expect(digest).toBeChecked();
+    const count = async () => Number((await heading.locator(".muted").innerText()).match(/\d+/)![0]);
+    const on = await count();
+    expect(on).toBeGreaterThanOrEqual(1);
+    await digest.uncheck();
+    await expect.poll(count).toBe(on - 1);
+  });
+});

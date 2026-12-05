@@ -21,7 +21,7 @@ import { weekOverview } from "@/lib/week-overview";
 import type { TrackerState } from "@/lib/storage";
 import { calculateWorkoutTotals, formatLocalDate, getLocalDate, russianWord, visibleCopy, type HabitCompletion } from "@/lib/tracker";
 import { logicalSets } from "@/lib/workout-flow";
-import { suggestNextTemplate, type SessionTrackerState } from "@/lib/workout-session";
+import { closeStaleSession, staleActiveSession, suggestNextTemplate, type SessionTrackerState } from "@/lib/workout-session";
 
 type Habit = TrackerState["habits"][number];
 type Update = (change: (previous: TrackerState) => TrackerState) => boolean;
@@ -206,6 +206,10 @@ export default function TodayPage() {
   };
   const planTitle = selectedDate !== today ? "План на этот день" : resolved === habits.length ? "План дня закрыт" : "План дня";
   const showWorkout = selectedDate === today && (active || workoutHabits.length > 0);
+  // Забытая тренировка (начата больше 12 часов назад): мягко предлагаем завершить, записанные подходы сохраняются.
+  const stale = active ? staleActiveSession(sessionState) : undefined;
+  const staleStarted = stale ? new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Moscow" }).format(new Date(stale.startedAt)) : "";
+  const staleRecorded = Boolean(activeWorkout && calculateWorkoutTotals(activeWorkout).completedSets > 0);
   const setsPlanned = template ? template.exercises.reduce((sum, exercise) => sum + logicalSets(exercise).length, 0) : 0;
   return <main className="shell appPage todayPage">
     <PageHeader eyebrow={format(selectedDate, { day: "numeric", month: "long" })} title={<Caption size="lg">{selectedDate === today ? "Сегодня" : "Выбранный день"}</Caption>} />
@@ -214,11 +218,16 @@ export default function TodayPage() {
     {selectedDate !== today && <Button size="sm" onClick={() => setSelectedDate(today)}>Вернуться к сегодня</Button>}
     {showWorkout && <Card tone="accent" className="heroCard">
       <div className="heroText">
-        <span className="heroEyebrow"><Dumbbell size={16} />{active ? "Тренировка идёт" : "Тренировка сегодня"}</span>
+        <span className="heroEyebrow"><Dumbbell size={16} />{stale ? "Тренировка не завершена" : active ? "Тренировка идёт" : "Тренировка сегодня"}</span>
         <h2>{activeWorkout?.title ?? template?.title ?? workoutHabits[0]?.title ?? "Тренировка"}</h2>
-        <p>{active ? "Продолжить с того места, где остановились." : template ? `${rotation ? "Дальше по очереди · " : ""}${template.exercises.length} ${russianWord(template.exercises.length, "упражнение", "упражнения", "упражнений")} · ${setsPlanned} ${russianWord(setsPlanned, "подход", "подхода", "подходов")}${rotation ? (suggestion?.lastDate ? ` · в прошлый раз ${formatLocalDate(suggestion.lastDate)}` : " · ещё не делали") : " по плану"}` : "Выберите программу"}</p>
+        <p>{stale ? `Начата ${staleStarted}. ${staleRecorded ? "Завершим? Записанные подходы сохранятся." : "Подходов не записано — можно закрыть."}` : active ? "Продолжить с того места, где остановились." : template ? `${rotation ? "Дальше по очереди · " : ""}${template.exercises.length} ${russianWord(template.exercises.length, "упражнение", "упражнения", "упражнений")} · ${setsPlanned} ${russianWord(setsPlanned, "подход", "подхода", "подходов")}${rotation ? (suggestion?.lastDate ? ` · в прошлый раз ${formatLocalDate(suggestion.lastDate)}` : " · ещё не делали") : " по плану"}` : "Выберите программу"}</p>
       </div>
-      {active
+      {stale
+        ? <>
+          <Button variant="primary" size="lg" block icon={Check} onClick={() => update((previous) => closeStaleSession(previous as SessionTrackerState, stale.id))}>{staleRecorded ? "Завершить тренировку" : "Закрыть тренировку"}</Button>
+          <Link className="btn btn-ghost btn-block" href={`/workout/${stale.id}`}>Продолжить</Link>
+        </>
+        : active
         ? <Link className="btn btn-primary btn-lg btn-block" href={`/workout/${active.id}`}><Play size={22} />Продолжить тренировку</Link>
         : template
           ? <>

@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
-import { hashTelegramLinkToken } from "@/lib/telegram";
+import { hashTelegramLinkToken, telegramUnlinkFields } from "@/lib/telegram";
 
 export const runtime = "nodejs";
 
@@ -70,15 +70,7 @@ export async function DELETE() {
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceRoleKey) return NextResponse.json({ error: "storage_unavailable" }, { status: 503 });
   const admin = createAdminClient(url, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } });
-  const { error } = await admin.from("telegram_links").update({
-    telegram_user_id: null,
-    confirmed_at: null,
-    connected_at: null,
-    revoked_at: new Date().toISOString(),
-    token_hash: hashTelegramLinkToken(randomBytes(32).toString("base64url")),
-    expires_at: new Date().toISOString(),
-    token_expires_at: new Date().toISOString(),
-  }).eq("user_id", user.id);
+  const { error } = await admin.from("telegram_links").update(telegramUnlinkFields()).eq("user_id", user.id);
   if (error) return NextResponse.json({ error: "storage_unavailable" }, { status: 503 });
   return NextResponse.json({ status: "disconnected" });
 }

@@ -18,6 +18,8 @@ export type TrackerState = {
   activeWorkoutId?: string;
   /** Недельная сводка в Telegram по воскресеньям. Включена, пока не выключена явно. */
   weeklyDigest?: boolean;
+  /** Утреннее сообщение «План на сегодня» в Telegram. Нет поля или `enabled: false` — выключено. Время — по `timeZone` (IANA). */
+  telegramMorning?: { enabled: boolean; time: string; timeZone: string };
   /** Замороженные дни серии (YYYY-MM-DD, Europe/Moscow): не обрывают серию. Не больше одного в ISO-неделю. */
   streakFreezes?: string[];
   /** Когда пройден онбординг (ISO). Нет поля — онбординг ещё не показан. */

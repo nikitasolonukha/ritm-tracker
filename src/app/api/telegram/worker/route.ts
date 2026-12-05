@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { verifyTelegramSecret } from "@/lib/telegram";
+import { jobReplyMarkup, verifyTelegramSecret } from "@/lib/telegram";
 import { POST as handleSavedUpdate } from "../webhook/route";
 import { boundedServerFetch } from "@/lib/server-fetch";
 import { planWeeklyDigests } from "@/lib/weekly-digest-plan";
+import { planMorningPlans } from "@/lib/morning-plan";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -67,13 +68,14 @@ export async function POST(request: NextRequest) {
   }
   for (const job of jobs) {
     let response: Response;
-    const replyMarkup = job.source_entity_id.startsWith("habit:") ? { inline_keyboard: [[
-      { text: "Выполнено", callback_data: `habit_done:${job.id}:${job.source_version}` },
-      { text: "Пропустить", callback_data: `habit_skip:${job.id}:${job.source_version}` },
-    ],[{ text: "+10 минут", callback_data: `habit_later:${job.id}:${job.source_version}` }]] } : job.source_entity_id.startsWith("telegram-diagnostic:") || job.source_entity_id.startsWith("weekly:") ? undefined : { inline_keyboard: [[
-      { text: "+30 сек", callback_data: `rest_add30:${job.id}:${job.source_version}` },
-      { text: "Пропустить", callback_data: `rest_skip:${job.id}:${job.source_version}` },
-    ]] };
+    // «Следующий подход» — только если отдых в сообщении всё ещё текущий и в тренировке остались подходы (флаг ставит приложение).
+    let nextSet = false;
+    if (!/^(habit|morning|weekly|telegram-diagnostic):/.test(job.source_entity_id)) {
+      const timer = await admin.from("tracker_state").select("timer:payload->activeTimer").eq("user_id", job.user_id).maybeSingle();
+      const value = (timer.data as { timer?: { sourceId?: string; version?: number; nextSet?: boolean } | null } | null)?.timer;
+      nextSet = !timer.error && value?.sourceId === job.source_entity_id && value.version === job.source_version && value.nextSet === true;
+    }
+    const replyMarkup = jobReplyMarkup(job, { appUrl: (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/+$/, ""), nextSet });
     try {
       response = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
         method: "POST",
@@ -111,5 +113,7 @@ export async function POST(request: NextRequest) {
 
   // После отправки напоминаний: сводка не должна задерживать их, а её задание уйдёт на следующем запуске (через 10 секунд).
   await planWeeklyDigests(admin, new Date()).catch(() => 0);
+  // План на сегодня: пока у человека выключено, читается только поле настройки.
+  await planMorningPlans(admin, new Date()).catch(() => 0);
   return NextResponse.json({ processed: results.length, results });
 }

@@ -1,11 +1,39 @@
 "use client";
 
 import { Notice } from "./ui";
+import { TimeInput } from "./time-input";
+import { useTrackerState } from "./tracker-state";
+import { DEFAULT_MORNING_TIME, deviceTimeZone } from "@/lib/morning-plan";
 import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, RefreshCw, Send, Unplug } from "lucide-react";
 
 type Status = "loading" | "connected" | "pending" | "expired" | "disconnected" | "error" | "unavailable";
 const labels: Record<Status, string> = { loading: "Проверяем подключение", connected: "Подключён", pending: "Ожидаем запуск бота", expired: "Срок ссылки истёк", disconnected: "Не подключён", error: "Ошибка доставки", unavailable: "Нет связи с сервером" };
+
+/** Утреннее «План на сегодня» в Telegram: по умолчанию выключено, время — по часовому поясу устройства. */
+function MorningPlanSetting({ connected }: { connected: boolean }) {
+  const { state, update } = useTrackerState();
+  if (!state) return null;
+  const morning = state.telegramMorning;
+  const enabled = morning?.enabled === true;
+  const time = morning?.time ?? DEFAULT_MORNING_TIME;
+  const zone = morning?.timeZone ?? deviceTimeZone();
+  const save = (patch: Partial<{ enabled: boolean; time: string }>) => update((previous) => ({ ...previous, telegramMorning: { enabled: previous.telegramMorning?.enabled ?? false, time: previous.telegramMorning?.time ?? DEFAULT_MORNING_TIME, ...patch, timeZone: deviceTimeZone() } }));
+  return <ul className="reminderList">
+    <li className={enabled ? "ready open" : "ready"}>
+      <div className="reminderTop">
+        <label className="reminderToggle">
+          <input name="telegram-morning" type="checkbox" aria-label="План на сегодня в Telegram" checked={enabled} onChange={(event) => save({ enabled: event.target.checked })} />
+          <span><strong>План на сегодня</strong><small>{enabled ? `каждое утро в ${time}: тренировка по программе и привычки` : "выключено"}</small></span>
+        </label>
+      </div>
+      {enabled && !connected && <p className="fieldHint muted">Придёт, когда Telegram будет подключён.</p>}
+      {enabled && <div className="reminderBody">
+        <label className="fieldLabel">Время ({zone === "Europe/Moscow" ? "по Москве" : zone})<TimeInput className="reminderTime" name="telegram-morning-time" aria-label="Время плана на сегодня" value={time} onChange={(value) => save({ time: value })} /></label>
+      </div>}
+    </li>
+  </ul>;
+}
 
 export function TelegramSettings() {
   const [status, setStatus] = useState<Status>("loading");
@@ -16,11 +44,10 @@ export function TelegramSettings() {
   const refresh = useCallback(async () => {
     setStatus((current) => current === "connected" || current === "pending" ? current : "loading");
     setFailed(false);
-    // Не ждём дольше 3 с: без ответа считаем «Не подключён» и предлагаем повторить.
+    // Не ждём дольше 3 с: без ответа — «Нет связи с сервером» и «Повторить».
     const controller = new AbortController();
     let timer = 0;
-    let timedOut = false;
-    const timeout = new Promise<never>((_, reject) => { timer = window.setTimeout(() => { timedOut = true; reject(new Error("timeout")); controller.abort(); }, 3000); });
+    const timeout = new Promise<never>((_, reject) => { timer = window.setTimeout(() => { reject(new Error("timeout")); controller.abort(); }, 3000); });
     try {
       const response = await Promise.race([fetch("/api/telegram/link", { cache: "no-store", signal: controller.signal }), timeout]);
       const body = await response.json();
@@ -29,7 +56,8 @@ export function TelegramSettings() {
       if (body.status === "connected") { setLink(""); setMessage("Telegram подключён к этому аккаунту."); }
     } catch {
       setFailed(true);
-      setStatus(timedOut ? "disconnected" : "unavailable");
+      // Таймаут — это тоже «нет связи», а не «не подключён»: подключение могло быть, просто сервер не ответил.
+      setStatus("unavailable");
     } finally { window.clearTimeout(timer); }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
@@ -64,5 +92,6 @@ export function TelegramSettings() {
       {status === "connected" && <><button className="secondary" disabled={busy} onClick={() => request("test")}><Send size={17} /> Тестовое сообщение</button><button className="secondary dangerButton" disabled={busy} onClick={() => request("disconnect")}><Unplug size={17} /> Отключить</button></>}
     </div>
     {message && <Notice tone="info">{message}</Notice>}
+    <MorningPlanSetting connected={status === "connected" || status === "error"} />
   </section>;
 }

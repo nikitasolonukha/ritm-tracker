@@ -83,6 +83,8 @@ export type RestTimer = {
   durationSec: number;
   status?: "running" | "expired" | "cancelled";
   version?: number;
+  /** Остались ли в тренировке незаписанные подходы (для кнопки «Следующий подход» в Telegram). Нет поля — неизвестно. */
+  nextSet?: boolean;
 };
 
 export function createRestTimerCommand(

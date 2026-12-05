@@ -116,8 +116,10 @@ function validateState(value: unknown): value is SessionTrackerState {
   if (value.activeTimer !== null && (!isObject(value.activeTimer) || !instant(value.activeTimer.startedAt)
     || !numeric(value.activeTimer.durationSec, 0, 86400) || !optional(value.activeTimer.endsAt, instant)
     || !optional(value.activeTimer.sourceId, id) || !optional(value.activeTimer.version, (v) => integer(v, 0, 2147483647))
-    || !optional(value.activeTimer.status, (v) => oneOf(v, ["running", "expired", "cancelled"])))) return false;
+    || !optional(value.activeTimer.status, (v) => oneOf(v, ["running", "expired", "cancelled"]))
+    || !optional(value.activeTimer.nextSet, (v) => typeof v === "boolean"))) return false;
   if (!optional(value.activeWorkoutId, id) || !optional(value.activeSessionId, id) || !optional(value.weeklyDigest, (v) => typeof v === "boolean")) return false;
+  if (!optional(value.telegramMorning, (v) => isObject(v) && typeof v.enabled === "boolean" && typeof v.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v.time) && string(v.timeZone, 64))) return false;
   if (!optional(value.onboardedAt, instant) || !optional(value.goal, (v) => oneOf(v, ["strength", "shape", "habits"]))) return false;
   if (!optional(value.streakFreezes, (v) => Array.isArray(v) && v.length <= 1000 && new Set(v).size === v.length && v.every(date))) return false;
   if (!optional(value.workoutSessions, (v) => items(v, 10_000, (s) => id(s.workoutId) && id(s.templateId)

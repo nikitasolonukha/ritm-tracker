@@ -196,7 +196,7 @@ test.describe("workout player", () => {
     const load = (src: string) => page.evaluate((url) => new Promise<number>((resolve) => { const img = new Image(); img.onload = () => resolve(img.naturalWidth); img.onerror = () => resolve(0); img.src = url; }), src);
     expect(await load("/brand/coach/coach-flex@512.webp")).toBe(512);
     // Cache-first: после первого запроса файл лежит в публичном кеше сервис-воркера.
-    await expect.poll(() => page.evaluate(async () => Boolean(await (await caches.open("ritm-public-v18")).match("/brand/coach/coach-flex@512.webp")))).toBe(true);
+    await expect.poll(() => page.evaluate(async () => Boolean(await (await caches.open("ritm-public-v19")).match("/brand/coach/coach-flex@512.webp")))).toBe(true);
     await context.setOffline(true);
     expect(await load("/brand/coach/coach-flex@512.webp"), "Качарий без сети").toBe(512);
     const skip = page.getByRole("button", { name: "Пропустить отсчёт" });
@@ -205,7 +205,7 @@ test.describe("workout player", () => {
     // Отдых пошёл: вверху он в кольце, кнопки отдыха под кольцом.
     await expect(page.locator(".wkRestControls")).toBeVisible();
     await page.getByRole("button", { name: "Пропустить отдых" }).click();
-    expect(await page.evaluate(async () => (await caches.keys()).filter((key) => key.startsWith("ritm-public-")))).toEqual(["ritm-public-v18"]);
+    expect(await page.evaluate(async () => (await caches.keys()).filter((key) => key.startsWith("ritm-public-")))).toEqual(["ritm-public-v19"]);
     await context.setOffline(false);
   });
 });
@@ -540,9 +540,8 @@ test.describe("onboarding time and Telegram", () => {
     await page.getByRole("button", { name: "Дальше" }).click();
     await page.getByRole("button", { name: "Дальше" }).click();
     const started = Date.now();
-    // Chromium держит перехваченный запрос — видно «Не подключён» после 3 с; WebKit в Playwright роняет его раньше — «Нет связи с сервером». В обоих случаях проверка не висит и есть «Повторить».
-    const expected = test.info().project.name === "chromium" ? "Не подключён" : /Не подключён|Нет связи с сервером/;
-    await expect(page.getByRole("region", { name: "Telegram" }).getByRole("status")).toHaveText(expected, { timeout: 5000 });
+    // Сервер не ответил за 3 с — это «Нет связи с сервером» (решение 1.13.0), а не «Не подключён». Проверка не висит, есть «Повторить».
+    await expect(page.getByRole("region", { name: "Telegram" }).getByRole("status")).toHaveText("Нет связи с сервером", { timeout: 5000 });
     expect(Date.now() - started).toBeLessThan(5000);
     await expect(page.getByRole("button", { name: "Повторить" })).toBeVisible();
     await page.getByRole("button", { name: "Готово" }).click();

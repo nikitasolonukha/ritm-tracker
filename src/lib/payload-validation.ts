@@ -29,5 +29,9 @@ export function isTrackerPayload(value: unknown): boolean {
   if (value.onboardedAt !== undefined && (typeof value.onboardedAt !== "string" || value.onboardedAt.length > 40 || !Number.isFinite(Date.parse(value.onboardedAt)))) return false;
   if (value.goal !== undefined && !["strength", "shape", "habits"].includes(value.goal as string)) return false;
   if (value.streakFreezes !== undefined && (!Array.isArray(value.streakFreezes) || value.streakFreezes.length > 1000 || new Set(value.streakFreezes).size !== value.streakFreezes.length || value.streakFreezes.some((d) => typeof d !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(d)))) return false;
+  if (value.telegramMorning !== undefined && !validMorning(value.telegramMorning)) return false;
   return true;
+}
+function validMorning(v: unknown): boolean {
+  return object(v) && typeof v.enabled === "boolean" && typeof v.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v.time) && text(v.timeZone, 64);
 }

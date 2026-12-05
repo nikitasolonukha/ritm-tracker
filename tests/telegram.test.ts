@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { hashTelegramLinkToken, parseKachStart, parseTelegramRestCallback, validateTelegramUpdate, verifyTelegramSecret } from "../src/lib/telegram.ts";
+import { hashTelegramLinkToken, jobReplyMarkup, parseKachStart, parseTelegramRestCallback, validateTelegramUpdate, verifyTelegramSecret } from "../src/lib/telegram.ts";
 
 test("Telegram status reads the service table only after account verification and scopes by user", () => {
   const source = fs.readFileSync(new URL("../src/app/api/telegram/link/route.ts", import.meta.url), "utf8");
@@ -64,8 +64,12 @@ test("invalid Telegram callbacks keep their update durable when acknowledgement 
 
 test("Telegram worker uses the notification job id for bounded callback data", () => {
   const worker = fs.readFileSync(new URL("../src/app/api/telegram/worker/route.ts", import.meta.url), "utf8");
-  assert.match(worker, /rest_add30:\$\{job\.id\}:\$\{job\.source_version\}/);
-  assert.match(worker, /rest_skip:\$\{job\.id\}:\$\{job\.source_version\}/);
+  // Кнопки собирает jobReplyMarkup(job, …) из src/lib/telegram.ts: id задания и версия, а не длинный source_entity_id.
+  assert.match(worker, /jobReplyMarkup\(job, /);
+  const job = { id: "11111111-1111-4111-8111-111111111111", source_entity_id: `workout-${"x".repeat(80)}:ex:set`, source_version: 2147483647 };
+  const data = jobReplyMarkup(job, { appUrl: "", nextSet: true })!.inline_keyboard.flat().map((button) => "callback_data" in button ? button.callback_data : "");
+  assert.deepEqual(data, [`rest_add30:${job.id}:${job.source_version}`, `rest_skip:${job.id}:${job.source_version}`, `rest_next:${job.id}:${job.source_version}`]);
+  for (const value of data) assert.ok(Buffer.byteLength(value) <= 64, value);
 });
 
 test("Telegram timer callback version checks ignore diagnostic commands", () => {

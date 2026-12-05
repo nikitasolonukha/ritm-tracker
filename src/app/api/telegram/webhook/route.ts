@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { botLinkReply, botReply, hashTelegramLinkToken, parseBotCommand, parseKachStart, parseTelegramHabitCallback, parseTelegramRestCallback, validateTelegramUpdate, verifyTelegramSecret, type TelegramUpdate } from "@/lib/telegram";
+import { BOT_TEST_FAILED, botAppButtons, botLinkReply, botNextSetOutcome, botReply, botStopOutcome, hashTelegramLinkToken, parseBotCommand, parseKachStart, parseTelegramHabitCallback, parseTelegramNextSetCallback, parseTelegramRestCallback, parseTelegramStopCallback, telegramTestJobArgs, telegramUnlinkFields, validateTelegramUpdate, verifyTelegramSecret, type TelegramUpdate } from "@/lib/telegram";
+import { applyNextSetFromTelegram } from "@/lib/telegram-next-set";
+import type { SessionTrackerState } from "@/lib/workout-session";
 import { boundedServerFetch } from "@/lib/server-fetch";
 
 export const runtime = "nodejs";
@@ -27,14 +29,14 @@ async function answerCallbackQuery(botToken: string, callbackId: string, text: s
 }
 
 /** После нажатия кнопки заменяет сообщение на итог и убирает кнопки, чтобы их нельзя было нажать повторно. Необязательно: ошибки молча пропускаются. */
-async function settleReminderMessage(botToken: string, chatId: number, messageId: number, originalText: string, outcome: string) {
+async function settleReminderMessage(botToken: string, chatId: number, messageId: number, originalText: string, outcome: string, replyMarkup: unknown = { inline_keyboard: [] }) {
   await fetch(`https://api.telegram.org/bot${botToken}/editMessageText`, {
     method: "POST",
     signal: AbortSignal.timeout(8000),
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ chat_id: chatId, message_id: messageId, text: `${originalText.slice(0, 3800)}
 
-${outcome}`, reply_markup: { inline_keyboard: [] } }),
+${outcome}`, reply_markup: replyMarkup }),
   }).catch(() => undefined);
 }
 
@@ -78,6 +80,59 @@ export async function POST(request: NextRequest) {
     const callback = telegramUpdate.callback_query;
     const telegramUserId = callback.from?.id;
     const chatId = callback.message?.chat?.id;
+    const messageId = callback.message?.message_id;
+    const originalText = callback.message?.text;
+    // /stop: «Да, отключить» / «Отмена». Отвязывается только Telegram того, кто нажал, и только в личке.
+    const stopAction = parseTelegramStopCallback(callback.data);
+    if (stopAction && telegramUserId && chatId === telegramUserId) {
+      let outcome: "unlinked" | "cancelled" | "not-linked" = "cancelled";
+      if (stopAction === "confirm") {
+        const revoked = await admin.from("telegram_links").update(telegramUnlinkFields()).eq("telegram_user_id", telegramUserId).is("revoked_at", null).select("user_id");
+        if (revoked.error) { await finishUpdate("failed", "telegram unlink unavailable"); return NextResponse.json({ error: "storage_unavailable" }, { status: 503 }); }
+        outcome = (revoked.data as unknown[] | null)?.length ? "unlinked" : "not-linked";
+      }
+      const acknowledged = await answerCallbackQuery(botToken, callback.id, outcome === "unlinked" ? "Отключено" : outcome === "cancelled" ? "Отмена" : "Уже отключено").catch(() => false);
+      if (typeof messageId === "number") {
+        await fetch(`https://api.telegram.org/bot${botToken}/editMessageText`, {
+          method: "POST", signal: AbortSignal.timeout(8000), headers: { "content-type": "application/json" },
+          body: JSON.stringify({ chat_id: chatId, message_id: messageId, text: botStopOutcome(outcome), reply_markup: outcome === "cancelled" ? { inline_keyboard: [] } : botAppButtons(appUrl, true) ?? { inline_keyboard: [] } }),
+        }).catch(() => undefined);
+      }
+      if (!await finishUpdate("processed")) return NextResponse.json({ error: "storage_unavailable" }, { status: 503 });
+      return NextResponse.json({ accepted: true, stop: outcome, acknowledgement: acknowledged ? "sent" : "unknown" });
+    }
+    // «Следующий подход»: записывает подход так же, как приложение, если отдых в сообщении всё ещё текущий.
+    const nextSetCallback = parseTelegramNextSetCallback(callback.data);
+    if (nextSetCallback && telegramUserId && chatId === telegramUserId) {
+      const sourceJob = await admin.from("notification_jobs").select("source_entity_id, source_version, user_id")
+        .eq("id", nextSetCallback.jobId).eq("source_version", nextSetCallback.sourceVersion).maybeSingle();
+      const link = await admin.from("telegram_links").select("user_id, confirmed_at").eq("telegram_user_id", telegramUserId).is("revoked_at", null).maybeSingle();
+      if (sourceJob.error || link.error) { await finishUpdate("failed", "next set unavailable"); return NextResponse.json({ error: "storage_unavailable" }, { status: 503 }); }
+      type Outcome = Parameters<typeof botNextSetOutcome>[0];
+      let result: Outcome = { status: "stale" };
+      const owner = sourceJob.data?.user_id;
+      if (owner && link.data?.confirmed_at && link.data.user_id === owner) {
+        const saved = await admin.from("tracker_state").select("payload, version").eq("user_id", owner).maybeSingle();
+        if (saved.error) { await finishUpdate("failed", "tracker state unavailable"); return NextResponse.json({ error: "storage_unavailable" }, { status: 503 }); }
+        const version = saved.data?.version;
+        const applied = saved.data?.payload && Number.isInteger(version)
+          ? applyNextSetFromTelegram(saved.data.payload as SessionTrackerState, sourceJob.data!.source_entity_id as string, nextSetCallback.sourceVersion)
+          : { status: "stale" as const };
+        if (applied.status === "applied") {
+          // Как save_tracker_state: запись только поверх той версии, что прочитали. Изменилось — честно говорим «тренировка уже изменилась».
+          const write = await admin.from("tracker_state").update({ payload: applied.state, version: (version as number) + 1, updated_at: new Date().toISOString() })
+            .eq("user_id", owner).eq("version", version).select("version");
+          result = write.error ? { status: "busy" } : (write.data as unknown[] | null)?.length ? applied : { status: "stale" };
+        } else result = applied;
+      }
+      const outcome = botNextSetOutcome(result);
+      const acknowledged = await answerCallbackQuery(botToken, callback.id, outcome.toast).catch(() => false);
+      if (typeof messageId === "number" && typeof originalText === "string") {
+        await settleReminderMessage(botToken, chatId, messageId, originalText, outcome.line, outcome.openApp ? botAppButtons(appUrl, false) ?? { inline_keyboard: [] } : { inline_keyboard: [] });
+      }
+      if (!await finishUpdate("processed")) return NextResponse.json({ error: "storage_unavailable" }, { status: 503 });
+      return NextResponse.json({ accepted: true, nextSet: result.status, acknowledgement: acknowledged ? "sent" : "unknown" });
+    }
     const habitCallback = parseTelegramHabitCallback(callback.data);
     if (habitCallback && telegramUserId && chatId === telegramUserId) {
       const accepted = await admin.rpc("accept_telegram_habit_command", { p_telegram_user_id: telegramUserId, p_command_key: `telegram-callback-${telegramUpdate.update_id}`, p_job_id: habitCallback.jobId, p_source_version: habitCallback.sourceVersion, p_action: habitCallback.action });
@@ -85,8 +140,6 @@ export async function POST(request: NextRequest) {
       const status = accepted.data?.status;
       const applied = status === "applied" || status === "duplicate";
       const acknowledged = await answerCallbackQuery(botToken, callback.id, applied ? habitCallback.action === "done" ? "Отмечено" : habitCallback.action === "later" ? "Отложено на 10 минут" : "Пропущено" : status === "limited" ? "Достигнут лимит повторов" : "Действие устарело").catch(() => false);
-      const messageId = callback.message?.message_id;
-      const originalText = callback.message?.text;
       if (applied && typeof messageId === "number" && typeof originalText === "string") {
         await settleReminderMessage(botToken, chatId, messageId, originalText, habitCallback.action === "done" ? "✅ Отмечено" : habitCallback.action === "later" ? "⏰ Отложено на 10 минут" : "⏭ Пропущено");
       }
@@ -184,11 +237,17 @@ export async function POST(request: NextRequest) {
   const command = parseBotCommand(plain?.text);
   if (command && plain?.from?.id && plain.from.id > 0 && plain.chat?.id === plain.from.id) {
     const senderId = plain.from.id;
-    const link = await admin.from("telegram_links").select("confirmed_at").eq("telegram_user_id", senderId).is("revoked_at", null).maybeSingle();
+    const link = await admin.from("telegram_links").select("user_id, confirmed_at").eq("telegram_user_id", senderId).is("revoked_at", null).maybeSingle();
     // База не ответила — отвечаем как неподключённому: справка полезна и так, привязку не трогаем.
     const linked = !link.error && Boolean(link.data?.confirmed_at);
+    let reply = botReply(command, { appUrl, linked });
+    if (command === "test" && linked) {
+      // Тестовое сообщение — та же очередь, что у кнопки «Тестовое сообщение» в Профиле.
+      const queued = await admin.rpc("create_telegram_diagnostic_job", telegramTestJobArgs(link.data!.user_id as string));
+      if (queued.error) reply = { text: BOT_TEST_FAILED };
+    }
     let replied = false;
-    try { replied = await sendBotMessage(botToken, senderId, botReply(command, { appUrl, linked })); } catch { /* ответ не дошёл — повторять не нужно */ }
+    try { replied = await sendBotMessage(botToken, senderId, reply); } catch { /* ответ не дошёл — повторять не нужно */ }
     if (!await finishUpdate("processed")) return NextResponse.json({ error: "storage_unavailable" }, { status: 503 });
     return NextResponse.json({ accepted: true, command, reply: replied ? "sent" : "unknown" });
   }

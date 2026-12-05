@@ -5,6 +5,10 @@ import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
 import * as telegram from "../src/lib/telegram.ts";
+import * as nextSet from "../src/lib/telegram-next-set.ts";
+import { createInitialState } from "../src/lib/storage.ts";
+import { recordSet } from "../src/lib/workout-flow.ts";
+import { startWorkoutSession, type SessionTrackerState } from "../src/lib/workout-session.ts";
 
 const require = createRequire(import.meta.url);
 const { NextRequest, NextResponse } = require("next/server") as typeof import("next/server");
@@ -69,6 +73,7 @@ function defaultQuery(call: QueryCall): DbResult {
   switch (call.table) {
     case "telegram_updates": return ok([]);
     case "telegram_links": return ok(null);
+    case "tracker_state": return ok(null);
     case "notification_jobs": return ok({ source_entity_id: job.source_entity_id, source_version: job.source_version, user_id: job.user_id });
     default: assert.fail(`Unexpected table: ${call.table}`);
   }
@@ -145,6 +150,7 @@ function fixture(options: FixtureOptions = {}) {
   const replacements = {
     "@/lib/telegram": telegram,
     "@/lib/server-fetch": serverFetch,
+    "@/lib/telegram-next-set": nextSet,
     "@supabase/supabase-js": {
       createClient(url: string, key: string, clientOptions: ClientOptions) { clients.push({ url, key, options: clientOptions }); return admin; },
     },
@@ -152,9 +158,11 @@ function fixture(options: FixtureOptions = {}) {
   const webhook = load("../src/app/api/telegram/webhook/route.ts", replacements) as Handler;
   const digestPlans: Array<{ client: unknown; at: Date; eventsBefore: number }> = [];
   const planner = { planWeeklyDigests: async (client: unknown, at: Date) => { digestPlans.push({ client, at, eventsBefore: events.length }); return 0; } };
-  const worker = load("../src/app/api/telegram/worker/route.ts", { ...replacements, "@/lib/weekly-digest-plan": planner, "../webhook/route": webhook }) as Handler;
+  const morningPlans: Array<{ client: unknown; at: Date }> = [];
+  const morning = { planMorningPlans: async (client: unknown, at: Date) => { morningPlans.push({ client, at }); return 0; } };
+  const worker = load("../src/app/api/telegram/worker/route.ts", { ...replacements, "@/lib/weekly-digest-plan": planner, "@/lib/morning-plan": morning, "../webhook/route": webhook }) as Handler;
   return {
-    events, clients, timeouts, digestPlans,
+    events, clients, timeouts, digestPlans, morningPlans,
     worker: (header: string | null = secret) => worker.POST(new NextRequest(`${origin}/api/telegram/worker`, {
       method: "POST", headers: header === null ? {} : { "x-telegram-worker-secret": header },
     })),
@@ -768,4 +776,136 @@ test("an applied rest button turns the message into its outcome and removes the 
   Object.assign(update.callback_query.message, { message_id: 77, text: "Отдых закончился" });
   await stale.webhook(update);
   assert.equal(sends(stale.events).length, 1, "a stale rest button is only acknowledged");
+});
+
+// v1.13.0: /test, /stop, «Следующий подход», план на сегодня.
+const linkedRow = { user_id: job.user_id, confirmed_at: "2026-12-01T10:00:00.000Z" };
+function press(data: string, updateId = 950, chat = 101) {
+  return { update_id: updateId, callback_query: { id: "fixture-callback", from: { id: 101 }, message: { chat: { id: chat }, message_id: 77, text: "Ритм: отдых завершён после Тяга." }, data } };
+}
+
+test("bot /test queues the diagnostic message for the linked account; unlinked chats are told how to connect", async () => {
+  const linked = fixture({ env: withApp, query: (call) => call.table === "telegram_links" ? ok(linkedRow) : defaultQuery(call), rpc: (call) => call.name === "create_telegram_diagnostic_job" ? ok({ status: "queued" }) : defaultRpc(call) });
+  const before = Date.now();
+  assert.deepEqual(await (await linked.webhook(say("/test"))).json(), { accepted: true, command: "test", reply: "sent" });
+  const [queued] = rpcs(linked.events, "create_telegram_diagnostic_job");
+  assert.equal(queued.args.p_user_id, job.user_id);
+  assert.ok(Date.parse(String(queued.args.p_due_at)) >= before + 5000);
+  assert.match(String(sends(linked.events)[0].body.text), /^Шлю тестовое/);
+  const failed = fixture({ query: (call) => call.table === "telegram_links" ? ok(linkedRow) : defaultQuery(call), rpc: (call) => call.name === "create_telegram_diagnostic_job" ? unavailable : defaultRpc(call) });
+  await failed.webhook(say("/test"));
+  assert.match(String(sends(failed.events)[0].body.text), /^Не вышло/);
+  const unlinked = fixture({ env: withApp });
+  await unlinked.webhook(say("/test"));
+  assert.deepEqual(rpcs(unlinked.events, "create_telegram_diagnostic_job"), []);
+  assert.match(String(sends(unlinked.events)[0].body.text), /Профиль → Telegram/);
+});
+
+test("bot /stop asks first; «Да, отключить» unlinks only the presser, «Отмена» changes nothing", async () => {
+  const ask = fixture({ query: (call) => call.table === "telegram_links" ? ok(linkedRow) : defaultQuery(call) });
+  await ask.webhook(say("/stop"));
+  assert.deepEqual((sends(ask.events)[0].body.reply_markup as { inline_keyboard: unknown[][] }).inline_keyboard, [[{ text: "Да, отключить", callback_data: "stop_yes" }, { text: "Отмена", callback_data: "stop_no" }]]);
+  assert.equal(queries(ask.events, "telegram_links").filter((call) => call.operation === "update").length, 0, "asking never unlinks");
+
+  const confirm = fixture({ env: withApp, query: (call) => call.table === "telegram_links" && call.operation === "update" ? ok([{ user_id: job.user_id }]) : defaultQuery(call) });
+  assert.deepEqual(await (await confirm.webhook(press("stop_yes"))).json(), { accepted: true, stop: "unlinked", acknowledgement: "sent" });
+  const [update] = queries(confirm.events, "telegram_links");
+  assert.equal(update.operation, "update");
+  assert.deepEqual(update.steps, [["eq", "telegram_user_id", 101], ["is", "revoked_at", null]]);
+  assert.equal(update.values!.telegram_user_id, null);
+  assert.match(String(update.values!.token_hash), /^[a-f0-9]{64}$/);
+  const edit = sends(confirm.events).find((call) => call.url.endsWith("/editMessageText"))!;
+  assert.match(String(edit.body.text), /^Отключил/);
+  assert.equal(rpcs(confirm.events, "finish_telegram_update").length, 1);
+
+  const cancel = fixture();
+  assert.deepEqual(await (await cancel.webhook(press("stop_no"))).json(), { accepted: true, stop: "cancelled", acknowledgement: "sent" });
+  assert.deepEqual(queries(cancel.events, "telegram_links"), []);
+  assert.deepEqual(sends(cancel.events).find((call) => call.url.endsWith("/editMessageText"))!.body.reply_markup, { inline_keyboard: [] });
+
+  const group = fixture();
+  await group.webhook(press("stop_yes", 951, -5005));
+  assert.deepEqual(queries(group.events, "telegram_links"), [], "a button in a group never unlinks");
+});
+
+function restState() {
+  const { state, sessionId } = (() => {
+    const base = createInitialState("2026-12-05") as SessionTrackerState;
+    const template = { id: "tpl", title: "Верх", date: "2026-12-05", exercises: [{ id: "row", name: "Тяга", restSec: 120 as const, sets: [1, 2, 3].map((n) => ({ id: `s${n}`, weightKg: 40, reps: 10, completed: false, weightMode: "total" as const })) }] };
+    const started = startWorkoutSession({ ...base, workoutTemplates: [template] }, "tpl", new Date())!;
+    return { state: started.state, sessionId: started.sessionId };
+  })();
+  const workout = state.workouts.find((item) => item.id === state.activeWorkoutId)!;
+  return recordSet(state, sessionId, "row", workout.exercises[0].sets[0].id, 10, new Date());
+}
+
+test("«Следующий подход» writes the next set over the version it read and settles the message", async () => {
+  const state = restState();
+  const timer = state.activeTimer!;
+  const writes: QueryCall[] = [];
+  const runtime = fixture({ env: withApp, query: (call) => {
+    if (call.table === "notification_jobs") return ok({ source_entity_id: timer.sourceId, source_version: timer.version, user_id: job.user_id });
+    if (call.table === "telegram_links") return ok(linkedRow);
+    if (call.table === "tracker_state" && call.operation === "update") { writes.push(call); return ok([{ version: 8 }]); }
+    if (call.table === "tracker_state") return ok({ payload: state, version: 7 });
+    return defaultQuery(call);
+  } });
+  assert.deepEqual(await (await runtime.webhook(press(`rest_next:${job.id}:${timer.version}`))).json(), { accepted: true, nextSet: "applied", acknowledgement: "sent" });
+  assert.equal(writes.length, 1);
+  assert.deepEqual(writes[0].steps, [["eq", "user_id", job.user_id], ["eq", "version", 7]]);
+  assert.equal(writes[0].values!.version, 8);
+  const saved = writes[0].values!.payload as SessionTrackerState;
+  assert.equal(saved.workouts.find((item) => item.id === saved.activeWorkoutId)!.exercises[0].sets[1].completed, true);
+  assert.equal(saved.outbox.filter((item) => item.type === "workout.set.completed" && item.status === "pending").length, 2, "the database trigger schedules the next rest from the outbox, as for the app");
+  const calls = sends(runtime.events);
+  assert.deepEqual(calls.map((call) => call.url.split("/").at(-1)), ["answerCallbackQuery", "editMessageText"]);
+  assert.equal(calls[0].body.text, "Подход записан");
+  assert.match(String(calls[1].body.text), /\n\n✅ Тяга, подход 2: 10 повт\. Записано/);
+  assert.deepEqual(calls[1].body.reply_markup, { inline_keyboard: [] });
+});
+
+test("«Следующий подход» is honest when the workout changed, the version moved, or the chat is not the owner", async () => {
+  const state = restState();
+  const timer = state.activeTimer!;
+  const base = (overrides: Partial<Record<string, DbResult>>) => (call: QueryCall): DbResult => {
+    if (call.table === "notification_jobs") return overrides.job ?? ok({ source_entity_id: timer.sourceId, source_version: timer.version, user_id: job.user_id });
+    if (call.table === "telegram_links") return overrides.link ?? ok(linkedRow);
+    if (call.table === "tracker_state" && call.operation === "update") return overrides.write ?? ok([]);
+    if (call.table === "tracker_state") return overrides.state ?? ok({ payload: state, version: 7 });
+    return defaultQuery(call);
+  };
+  const cases: Array<[string, Partial<Record<string, DbResult>>, string]> = [
+    ["version moved between read and write", {}, "stale"],
+    ["set already marked in the app", { state: ok({ payload: { ...state, activeTimer: { ...timer, version: timer.version! + 1 } }, version: 9 }) }, "stale"],
+    ["another account's job", { link: ok({ ...linkedRow, user_id: "someone-else" }) }, "stale"],
+    ["unknown job", { job: ok(null) }, "stale"],
+    ["write failed", { write: unavailable }, "busy"],
+  ];
+  for (const [name, overrides, status] of cases) {
+    const runtime = fixture({ env: withApp, query: base(overrides) });
+    assert.deepEqual(await (await runtime.webhook(press(`rest_next:${job.id}:${timer.version}`))).json(), { accepted: true, nextSet: status, acknowledgement: "sent" }, name);
+    const edit = sends(runtime.events).find((call) => call.url.endsWith("/editMessageText"))!;
+    assert.deepEqual(edit.body.reply_markup, { inline_keyboard: [[{ text: "Открыть Ритм", url: "https://ritm.test/today" }]] }, name);
+  }
+  const down = fixture({ query: base({ state: unavailable }) });
+  assert.equal((await down.webhook(press(`rest_next:${job.id}:${timer.version}`))).status, 503);
+  assert.deepEqual(rpcs(down.events, "finish_telegram_update")[0].args.p_status, "failed");
+});
+
+test("the worker adds «Следующий подход» only while the message's rest is current and sets remain, and plans morning messages", async () => {
+  const timer = { sourceId: job.source_entity_id, version: job.source_version, nextSet: true };
+  for (const [value, expected] of [[timer, 2], [{ ...timer, nextSet: false }, 1], [{ ...timer, version: 99 }, 1], [null, 1]] as const) {
+    const runtime = fixture({ jobs: [job], query: (call) => call.table === "tracker_state" ? ok({ timer: value }) : defaultQuery(call) });
+    assert.equal((await runtime.worker()).status, 200);
+    const [read] = queries(runtime.events, "tracker_state");
+    assert.equal(read.columns, "timer:payload->activeTimer");
+    assert.equal((sends(runtime.events)[0].body.reply_markup as { inline_keyboard: unknown[][] }).inline_keyboard.length, expected);
+    assert.equal(runtime.morningPlans.length, 1);
+  }
+  const habit = fixture({ jobs: [{ ...job, source_entity_id: "habit:fixture-habit:2026-09-30:1" }] });
+  await habit.worker();
+  assert.deepEqual(queries(habit.events, "tracker_state"), [], "other messages never read the tracker state");
+  const morning = fixture({ env: withApp, jobs: [{ ...job, source_entity_id: "morning:2026-12-05" }] });
+  await morning.worker();
+  assert.deepEqual(sends(morning.events)[0].body.reply_markup, { inline_keyboard: [[{ text: "Начать", url: "https://ritm.test/today" }]] });
 });

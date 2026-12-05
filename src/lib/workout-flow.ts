@@ -134,7 +134,10 @@ export function recordSet(state: SessionTrackerState, sessionId: string, exercis
     ...state,
     workouts: state.workouts.map((workout) => workout.id === context.workout.id ? result.workout : workout),
     workoutCommands: result.commands,
-    activeTimer: result.activeTimer,
+    // `nextSet`: остались ли подходы — по нему бот решает, показывать ли «Следующий подход» в сообщении об окончании отдыха.
+    activeTimer: result.activeTimer && result.activeTimer.sourceId === entityId
+      ? { ...result.activeTimer, nextSet: result.workout.exercises.some((exercise) => exercise.sets.some((set) => !set.completed)) }
+      : result.activeTimer,
     outbox: queued ? state.outbox : [...state.outbox, {
       id: outboxId,
       entityId,

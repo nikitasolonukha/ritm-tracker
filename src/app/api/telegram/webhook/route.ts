@@ -1,10 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { hashTelegramLinkToken, parseKachStart, parseTelegramHabitCallback, parseTelegramRestCallback, validateTelegramUpdate, verifyTelegramSecret, type TelegramUpdate } from "@/lib/telegram";
+import { botLinkReply, botReply, hashTelegramLinkToken, parseBotCommand, parseKachStart, parseTelegramHabitCallback, parseTelegramRestCallback, validateTelegramUpdate, verifyTelegramSecret, type TelegramUpdate } from "@/lib/telegram";
 import { boundedServerFetch } from "@/lib/server-fetch";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
+
+async function sendBotMessage(botToken: string, chatId: number, reply: { text: string; reply_markup?: unknown }) {
+  const response = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+    signal: AbortSignal.timeout(8000), method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ chat_id: chatId, text: reply.text, ...(reply.reply_markup ? { reply_markup: reply.reply_markup } : {}) }),
+  });
+  const body = await response.json().catch(() => ({})) as { ok?: boolean };
+  return response.ok && body.ok === true;
+}
 
 async function answerCallbackQuery(botToken: string, callbackId: string, text: string) {
   const response = await fetch(`https://api.telegram.org/bot${botToken}/answerCallbackQuery`, {
@@ -47,6 +56,7 @@ export async function POST(request: NextRequest) {
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const botToken = process.env.TELEGRAM_BOT_TOKEN;
   if (!url || !serviceRoleKey || !botToken) return NextResponse.json({ error: "storage_unavailable" }, { status: 503 });
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/+$/, "");
   const admin = createClient(url, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false }, global: { fetch: boundedServerFetch } });
   const { data: claim, error: claimError } = await admin.rpc("claim_telegram_update", { p_update_id: telegramUpdate.update_id, p_payload: telegramUpdate });
   if (claimError || !claim || typeof claim !== "object") return NextResponse.json({ error: "storage_unavailable" }, { status: 503 });
@@ -113,11 +123,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "storage_unavailable" }, { status: 503 });
     }
     const applied = command?.status === "applied" || command?.status === "duplicate";
-    const acknowledged = await answerCallbackQuery(botToken, callback.id, applied ? action === "cancel" ? "Отдых пропущен" : "Отдых продлен на 30 секунд" : "Действие устарело").catch(() => false);
+    const acknowledged = await answerCallbackQuery(botToken, callback.id, applied ? action === "cancel" ? "Отдых пропущен" : "Отдых продлён на 30 секунд" : "Действие устарело").catch(() => false);
+    // Как у привычек: нажатая кнопка превращает сообщение в итог, повторно нажать нечего.
+    const timerMessageId = callback.message?.message_id;
+    const timerText = callback.message?.text;
+    if (applied && chatId != null && typeof timerMessageId === "number" && typeof timerText === "string") {
+      await settleReminderMessage(botToken, chatId, timerMessageId, timerText, action === "cancel" ? "⏭ Отдых пропущен" : "⏱ +30 секунд к отдыху");
+    }
     if (!await finishUpdate("processed")) return NextResponse.json({ error: "storage_unavailable" }, { status: 503 });
     return NextResponse.json({ accepted: true, updateId: telegramUpdate.update_id, callback: command?.status ?? "accepted", acknowledgement: acknowledged ? "sent" : "unknown" }, { status: acknowledged ? 200 : 202 });
   }
-  if (telegramUpdate.message?.text?.startsWith("/start ") && telegramUpdate.message.chat?.id != null) {
+  if (/^\/start\s+\S/.test(telegramUpdate.message?.text ?? "") && telegramUpdate.message?.chat?.id != null) {
     const message = telegramUpdate.message;
     const senderId = message.from?.id;
     if (!senderId || senderId !== message.chat?.id || senderId <= 0) {
@@ -127,13 +143,12 @@ export async function POST(request: NextRequest) {
     // Ссылка из канала kacharium: отвечаем ссылкой на приложение с промокодом. Привязку Telegram не трогаем.
     const kachCode = parseKachStart(message.text);
     if (kachCode) {
-      const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/+$/, "");
       let delivered = false;
       if (appUrl) {
         try {
           const response = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
             signal: AbortSignal.timeout(8000), method: "POST", headers: { "content-type": "application/json" },
-            body: JSON.stringify({ chat_id: senderId, text: `Ритм — тренировки из тгк kacharium с таймером. Промокод ${kachCode} применится после входа: ${appUrl}/join/${kachCode}` }),
+            body: JSON.stringify({ chat_id: senderId, text: `Ритм — тренировки из тгк kacharium с таймером. Промокод ${kachCode} применится после входа: ${appUrl}/join/${kachCode}`, ...(/^https:\/\//.test(appUrl) ? { reply_markup: { inline_keyboard: [[{ text: "Открыть Ритм с промокодом", url: `${appUrl}/join/${kachCode}` }]] } } : {}) }),
           });
           const body = await response.json();
           delivered = response.ok && body.ok === true;
@@ -159,16 +174,23 @@ export async function POST(request: NextRequest) {
     }
     let confirmation = false;
     try {
-      const response = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-        signal: AbortSignal.timeout(8000),
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ chat_id: senderId, text: connected ? "Telegram подключен к Ритму." : "Ссылка истекла или уже использована. Создайте новую в настройках Ритма." }),
-      });
-      const body = await response.json();
-      confirmation = response.ok && body.ok === true;
+      confirmation = await sendBotMessage(botToken, senderId, botLinkReply(connected, appUrl));
     } catch { /* The binding is durable even when the confirmation cannot be delivered. */ }
     if (!await finishUpdate("processed")) return NextResponse.json({ error: "storage_unavailable" }, { status: 503 });
     return NextResponse.json({ accepted: true, linked: connected, confirmation: confirmation ? "sent" : "unknown" });
+  }
+  // Команды и обычный текст в личке: раньше бот молчал на /start без ссылки, /help и любое сообщение.
+  const plain = telegramUpdate.message;
+  const command = parseBotCommand(plain?.text);
+  if (command && plain?.from?.id && plain.from.id > 0 && plain.chat?.id === plain.from.id) {
+    const senderId = plain.from.id;
+    const link = await admin.from("telegram_links").select("confirmed_at").eq("telegram_user_id", senderId).is("revoked_at", null).maybeSingle();
+    // База не ответила — отвечаем как неподключённому: справка полезна и так, привязку не трогаем.
+    const linked = !link.error && Boolean(link.data?.confirmed_at);
+    let replied = false;
+    try { replied = await sendBotMessage(botToken, senderId, botReply(command, { appUrl, linked })); } catch { /* ответ не дошёл — повторять не нужно */ }
+    if (!await finishUpdate("processed")) return NextResponse.json({ error: "storage_unavailable" }, { status: 503 });
+    return NextResponse.json({ accepted: true, command, reply: replied ? "sent" : "unknown" });
   }
   if (!await finishUpdate("processed")) return NextResponse.json({ error: "storage_unavailable" }, { status: 503 });
   return NextResponse.json({ accepted: true, updateId: telegramUpdate.update_id });

@@ -480,7 +480,7 @@ test("Telegram /start replay resolves a consumed token only from the same sender
   assert.deepEqual(await duplicate.json(), { accepted: true, updateId: 700, duplicate: true });
   assert.equal(queries(runtime.events, "telegram_links").length, 1);
   assert.equal(sends(runtime.events).length, 2);
-  assert.ok(sends(runtime.events).every((send) => send.body.text === "Telegram подключен к Ритму."));
+  assert.ok(sends(runtime.events).every((send) => String(send.body.text).startsWith("Telegram подключён к Ритму.")));
   assert.deepEqual(rpcs(runtime.events, "finish_telegram_update").map((call) => call.args.p_processing_token), ["fixture-update-lease-1", "fixture-update-lease-2"]);
 });
 
@@ -569,7 +569,7 @@ for (const kind of ["habit", "timer"] as const) {
     const acknowledgements = sends(runtime.events);
     assert.equal(acknowledgements.length, 2);
     assert.ok(acknowledgements.every((call) => call.url.endsWith("/answerCallbackQuery") && call.body.callback_query_id === "fixture-callback"));
-    assert.ok(acknowledgements.every((call) => call.body.text === (kind === "habit" ? "Отмечено" : "Отдых продлен на 30 секунд")));
+    assert.ok(acknowledgements.every((call) => call.body.text === (kind === "habit" ? "Отмечено" : "Отдых продлён на 30 секунд")));
     assert.ok(runtime.events.indexOf(accepted[0]) < runtime.events.indexOf(acknowledgements[0]));
     assert.equal(runtime.events[0], rpcs(runtime.events, "claim_telegram_update")[0]);
     assert.deepEqual(runtime.timeouts, [8000, 8000]);
@@ -683,4 +683,89 @@ test("Telegram worker plans weekly digests once per run, after the claimed remin
   assert.ok(order.indexOf("refresh_habit_notifications") < order.indexOf("claim_notification_jobs"));
   const claimIndex = runtime.events.findIndex((event) => event.kind === "rpc" && (event as RpcCall).name === "claim_notification_jobs");
   assert.ok(claimIndex >= 0 && runtime.digestPlans[0].eventsBefore > claimIndex, "the planner runs after the jobs were claimed");
+});
+
+// v1.12.0: бот отвечает на команды и обычный текст в личке, кнопки ведут в приложение.
+function say(text: string, updateId = 900, sender = 101, chat = sender) {
+  return { update_id: updateId, message: { from: { id: sender }, chat: { id: chat }, text } };
+}
+const withApp = { ...configured, NEXT_PUBLIC_APP_URL: "https://ritm.test/" };
+
+test("bot answers /start, /help, /app, /status and plain text in a private chat, with buttons into the app", async () => {
+  for (const [text, command] of [["/start", "start"], ["/help", "help"], ["/app", "app"], ["/status", "status"], ["/help@solonflowai_treker_bot", "help"], ["привет", "text"], ["/unknown", "text"]] as const) {
+    const runtime = fixture({ env: withApp });
+    const response = await runtime.webhook(say(text));
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { accepted: true, command, reply: "sent" });
+    const calls = sends(runtime.events);
+    assert.equal(calls.length, 1);
+    assert.ok(calls[0].url.endsWith("/sendMessage"));
+    assert.equal(calls[0].body.chat_id, 101);
+    assert.ok(String(calls[0].body.text).length > 20);
+    const keyboard = (calls[0].body.reply_markup as { inline_keyboard: Array<Array<{ text: string; url: string }>> }).inline_keyboard.flat();
+    assert.deepEqual(keyboard[0], { text: "Открыть Ритм", url: "https://ritm.test/today" });
+    assert.deepEqual(rpcs(runtime.events, "confirm_telegram_link"), [], "a plain command never touches linking");
+    assert.equal(rpcs(runtime.events, "finish_telegram_update").length, 1);
+  }
+});
+
+test("bot /status and /start tell a linked chat that Telegram is connected, an unlinked one how to connect", async () => {
+  for (const linked of [true, false]) {
+    for (const text of ["/status", "/start"]) {
+      const runtime = fixture({ env: withApp, query: (call) => call.table === "telegram_links" ? ok(linked ? { confirmed_at: "2026-12-01T10:00:00.000Z" } : null) : defaultQuery(call) });
+      await runtime.webhook(say(text));
+      const [link] = queries(runtime.events, "telegram_links");
+      assert.deepEqual(link.steps, [["eq", "telegram_user_id", 101], ["is", "revoked_at", null], ["maybeSingle"]]);
+      const body = sends(runtime.events)[0].body;
+      const buttons = (body.reply_markup as { inline_keyboard: Array<Array<{ text: string }>> }).inline_keyboard.flat().map((button) => button.text);
+      if (linked) { assert.match(String(body.text), /подключён/); assert.deepEqual(buttons, ["Открыть Ритм"]); }
+      else { assert.match(String(body.text), /Профиль → Telegram/); assert.deepEqual(buttons, ["Открыть Ритм", "Подключить Telegram"]); }
+    }
+  }
+});
+
+test("bot stays silent in groups and for channel posts, and sends no buttons without an https app address", async () => {
+  const group = fixture({ env: withApp });
+  assert.deepEqual(await (await group.webhook(say("/help", 901, 101, -5005))).json(), { accepted: true, updateId: 901 });
+  assert.equal(sends(group.events).length, 0);
+  const local = fixture({ env: { ...configured, NEXT_PUBLIC_APP_URL: "http://localhost:3000" } });
+  await local.webhook(say("/start"));
+  assert.equal(sends(local.events)[0].body.reply_markup, undefined);
+});
+
+test("an empty /start payload is a plain start, not a link attempt", async () => {
+  const runtime = fixture({ env: withApp });
+  assert.deepEqual(await (await runtime.webhook(say("/start   "))).json(), { accepted: true, command: "start", reply: "sent" });
+  assert.deepEqual(rpcs(runtime.events, "confirm_telegram_link"), []);
+});
+
+test("link confirmation carries an «Открыть Ритм» button; an expired link offers to connect again", async () => {
+  const linked = fixture({ env: withApp, rpc: (call) => call.name === "confirm_telegram_link" ? ok(true) : defaultRpc(call) });
+  await linked.webhook(start());
+  const ok1 = sends(linked.events)[0].body;
+  assert.match(String(ok1.text), /^Telegram подключён к Ритму\./);
+  assert.deepEqual((ok1.reply_markup as { inline_keyboard: unknown[][] }).inline_keyboard.flat(), [{ text: "Открыть Ритм", url: "https://ritm.test/today" }]);
+  const expired = fixture({ env: withApp });
+  await expired.webhook(start());
+  const body = sends(expired.events)[0].body;
+  assert.match(String(body.text), /^Ссылка истекла/);
+  assert.equal((body.reply_markup as { inline_keyboard: unknown[][] }).inline_keyboard.flat().length, 2);
+});
+
+test("an applied rest button turns the message into its outcome and removes the buttons", async () => {
+  for (const [data, outcome] of [["rest_add30", "⏱ +30 секунд к отдыху"], ["rest_skip", "⏭ Отдых пропущен"]] as const) {
+    const runtime = fixture();
+    const update = callback("timer");
+    update.callback_query.data = `${data}:${job.id}:${job.source_version}`;
+    Object.assign(update.callback_query.message, { message_id: 77, text: "Отдых закончился" });
+    assert.equal((await runtime.webhook(update)).status, 200);
+    const calls = sends(runtime.events);
+    assert.deepEqual(calls.map((call) => call.url.split("/").at(-1)), ["answerCallbackQuery", "editMessageText"]);
+    assert.deepEqual(calls[1].body, { chat_id: 101, message_id: 77, text: `Отдых закончился\n\n${outcome}`, reply_markup: { inline_keyboard: [] } });
+  }
+  const stale = fixture({ rpc: (call) => call.name === "accept_telegram_timer_command" ? ok({ status: "stale" }) : defaultRpc(call) });
+  const update = callback("timer");
+  Object.assign(update.callback_query.message, { message_id: 77, text: "Отдых закончился" });
+  await stale.webhook(update);
+  assert.equal(sends(stale.events).length, 1, "a stale rest button is only acknowledged");
 });

@@ -51,7 +51,7 @@ export function TelegramSettings() {
         if (!body.link) throw new Error("Сервер не вернул ссылку. Повторите попытку.");
         setLink(body.link); setStatus("pending");
       } else if (action === "disconnect") { setLink(""); setStatus("disconnected"); }
-      else setMessage("Тестовое напоминание запланировано через минуту. Ожидаем доставку в Telegram.");
+      else setMessage("Тестовое сообщение отправлено — оно придёт в Telegram в течение минуты.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "Нет связи с сервером."); }
     finally { setBusy(false); }
   }

@@ -89,3 +89,19 @@ test("webhook answers kacharium starts before the link confirmation", () => {
   assert.ok(source.indexOf("parseKachStart(message.text)") > 0);
   assert.ok(source.indexOf("parseKachStart(message.text)") < source.indexOf("confirm_telegram_link"));
 });
+
+test("bot commands: parsing, and profile texts fit Telegram limits", async () => {
+  const { BOT_COMMANDS, BOT_PROFILE, botReply, parseBotCommand } = await import("../src/lib/telegram.ts");
+  assert.equal(parseBotCommand("/start"), "start");
+  assert.equal(parseBotCommand("/status@solonflowai_treker_bot"), "status");
+  assert.equal(parseBotCommand("/start abc"), null, "a link payload has its own path");
+  assert.equal(parseBotCommand("привет"), "text");
+  assert.equal(parseBotCommand("/STOP"), "text");
+  assert.equal(parseBotCommand(""), null);
+  assert.equal(parseBotCommand(undefined), null);
+  assert.ok(BOT_PROFILE.name.length <= 64);
+  assert.ok(BOT_PROFILE.shortDescription.length <= 120);
+  assert.ok(BOT_PROFILE.description.length <= 512);
+  for (const item of BOT_COMMANDS) { assert.match(item.command, /^[a-z0-9_]{1,32}$/); assert.ok(item.description.length >= 1 && item.description.length <= 256); }
+  for (const command of ["start", "help", "app", "status", "text"] as const) for (const linked of [true, false]) assert.ok(botReply(command, { appUrl: "https://ritm.test", linked }).text.length <= 4096);
+});

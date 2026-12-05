@@ -1,4 +1,4 @@
-const PUBLIC_CACHE = "ritm-public-v17";
+const PUBLIC_CACHE = "ritm-public-v18";
 const META_CACHE = "ritm-pwa-meta-v1";
 const ACCOUNT_CACHE_PREFIX = "ritm-account-v4-";
 const ACCOUNT_MARKER = "/__ritm_active_account__";
